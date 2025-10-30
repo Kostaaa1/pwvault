@@ -6,7 +6,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-type params struct {
+type HashConfig struct {
 	memory      uint32
 	iterations  uint32
 	parallelism uint8
@@ -14,17 +14,27 @@ type params struct {
 	keyLen      uint32
 }
 
-func defaultOWASPParams() *params {
-	return &params{
+func defaultOWASPConfig() *HashConfig {
+	return &HashConfig{
 		memory:      19 * 1024 * 1024,
 		iterations:  2,
 		parallelism: 1,
 		saltLen:     16,
+		keyLen:      32,
 	}
 }
 
-func generateFromPassword(pw string, p *params) {
-	argon2.IDKey([]byte(pw), generateRandBytes(p.saltLen))
+func generateFromPassword(pw string, p *HashConfig) ([]byte, error) {
+	if p == nil {
+		p = defaultOWASPConfig()
+	}
+
+	salt, err := generateRandBytes(p.saltLen)
+	if err != nil {
+		return nil, err
+	}
+
+	return argon2.IDKey([]byte(pw), salt, p.iterations, p.memory, p.parallelism, p.memory), nil
 }
 
 func generateRandBytes(n uint32) ([]byte, error) {

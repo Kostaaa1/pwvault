@@ -1,8 +1,8 @@
 package pwvault
 
 type Repository interface {
-	Insert(name string, pw []byte)
-	Remove(name string)
+	Upsert(name string, pw []byte) error
+	Remove(name string) error
 	List() []Data
-	Get(name string)
+	Get(name string) *Data
 }
