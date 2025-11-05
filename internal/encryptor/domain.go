@@ -40,11 +40,11 @@ func (e Type) FileExt() string {
 }
 
 type Encryptor interface {
-	Decrypt(filename string) error
-	Encrypt(msg string) error
+	Decrypt(filename string) ([]byte, error)
+	Encrypt(filename, msg string) error
 }
 
-func New(name string, t Type) (Encryptor, error) {
+func New(t Type) (Encryptor, error) {
 	// ensure that pathname has extension based on type
 	c, err := config.Read()
 	if err != nil {
@@ -55,13 +55,13 @@ func New(name string, t Type) (Encryptor, error) {
 
 	switch t {
 	case EncryptionGPG:
-		e = newGPGEncryptor(name, c.GPG)
+		e = newGPGEncryptor(c.GPG)
 		// case EncryptionAge:
 		// case EncryptionPass:
 	}
 
 	if e == nil {
-		return nil, errors.New("invalid type")
+		return nil, errors.New("invalid encryption type")
 	}
 
 	return e, nil

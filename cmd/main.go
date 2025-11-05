@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,22 +14,6 @@ import (
 	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/Kostaaa1/pass/pkg/tree"
 )
-
-// const colorNone = "\033[0m"
-// func getDirColor() string {
-// 	lsColors := os.Getenv("LS_COLORS")
-// 	if lsColors == "" {
-// 		return "\033[0;31m"
-// 	}
-// 	parts := strings.Split(lsColors, ":")
-// 	for _, p := range parts {
-// 		if strings.HasPrefix(p, "di=") {
-// 			code := strings.TrimPrefix(p, "di=")
-// 			return fmt.Sprintf("\033[%sm", code)
-// 		}
-// 	}
-// 	return "\033[0;31m"
-// }
 
 func main() {
 	if len(os.Args) == 1 {
@@ -55,8 +40,9 @@ func printTree(n *string) {
 	if n != nil {
 		root = filepath.Join(root, *n)
 	}
-	t := &tree.Tree{Root: root, Title: "Password Vault"}
-	t.Print()
+
+	t := tree.Tree{}
+	t.Print(root, "Password Vault")
 }
 
 func parseCommaArgs(args string) []string {
@@ -112,7 +98,6 @@ func handleInit(v *pwvault.Vault) {
 }
 
 func handleInsert(v *pwvault.Vault) {
-	// ./pwvault insert Email/myemail@gmail.com
 	insertCmd := flag.NewFlagSet("insert", flag.ExitOnError)
 	backend := insertCmd.String("b", "gpg", "age | gpg | passphrase")
 	insertCmd.Parse(os.Args[:2])
@@ -125,5 +110,10 @@ func handleInsert(v *pwvault.Vault) {
 }
 
 func handleShow(v *pwvault.Vault, name string) {
-	v.Read(name)
+	decrypted, err := v.Read(name)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(string(decrypted))
 }

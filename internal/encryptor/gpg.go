@@ -1,31 +1,32 @@
 package encryptor
 
 import (
-	"fmt"
+	"bytes"
+	"os"
 	"os/exec"
 	"strings"
 )
 
 type gpg struct {
-	name       string
 	recipients []string
 }
 
-func newGPGEncryptor(name string, recipients []string) Encryptor {
+func newGPGEncryptor(recipients []string) Encryptor {
+	return &gpg{recipients}
+}
+
+func (r *gpg) Encrypt(name, msg string) error {
 	if !strings.HasSuffix(name, ".gpg") {
 		name += ".gpg"
 	}
-	return &gpg{name, recipients}
-}
 
-func (r *gpg) Encrypt(msg string) error {
-	args := []string{"--encrypt", "--armor", "--output", r.name}
+	args := []string{"--encrypt", "--armor", "--output", name}
 	for _, recipient := range r.recipients {
 		args = append(args, "--recipient", recipient)
 	}
 
+	// if file with name already exists, then gpg will ask user to overwrite it (this message is being caputred by stderr)
 	cmd := exec.Command("gpg", args...)
-
 	cmd.Stdin = strings.NewReader(msg)
 
 	_, err := cmd.CombinedOutput()
@@ -36,15 +37,15 @@ func (r *gpg) Encrypt(msg string) error {
 	return nil
 }
 
-func (r *gpg) Decrypt(filename string) error {
-	args := []string{"--decrypt", filename}
-	cmd := exec.Command("gpg", args...)
+func (r *gpg) Decrypt(name string) ([]byte, error) {
+	cmd := exec.Command("gpg", "--quiet", "--decrypt", name)
+	// GPG uses pinentry prompt for the passphrase dialog. Since fd are set to nil by exec command, gpg does not have tty to talk to, so we set
+	cmd.Stdin = os.Stdin
 
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	fmt.Println(out)
 
-	return nil
+	return bytes.TrimSpace(out), nil
 }

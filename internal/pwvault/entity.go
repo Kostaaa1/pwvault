@@ -40,31 +40,38 @@ func (v *Vault) Insert(name string, t encryptor.Type, pw string) error {
 		return err
 	}
 
-	encryptPath := filepath.Join(dirWithRoot, filename+t.FileExt())
-
-	// Proveri da li ovaj fajl vec postoji, postavi pitanej za overwrite
-
-	e, err := encryptor.New(encryptPath, t)
+	e, err := encryptor.New(t)
 	if err != nil {
 		return err
 	}
 
-	if err := e.Encrypt(pw); err != nil {
+	path := filepath.Join(dirWithRoot, filename+t.FileExt())
+	// Proveri da li ovaj fajl vec postoji, postavi pitanej za overwrite
+
+	if err := e.Encrypt(path, pw); err != nil {
 		return fmt.Errorf("failed to encrypt the password using %s: %w", t.String(), err)
 	}
 
 	return nil
 }
 
-func (v *Vault) Read(name string) (string, error) {
+func (v *Vault) Read(name string) ([]byte, error) {
 	root, err := fileutil.RootPath()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	p := filepath.Join(root, name)
+	path := filepath.Join(root, name+".gpg")
 
-	fmt.Println(p)
+	e, err := encryptor.New(encryptor.EncryptionGPG)
+	if err != nil {
+		return nil, err
+	}
 
-	return "", nil
+	decrypted, err := e.Decrypt(path)
+	if err != nil {
+		return nil, err
+	}
+
+	return decrypted, nil
 }

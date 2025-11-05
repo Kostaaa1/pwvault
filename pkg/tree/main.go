@@ -2,20 +2,10 @@ package tree
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 )
-
-type Tree struct {
-	Title string
-	Root  string
-}
-
-// func New(title, root string) *Tree {
-// 	return &Tree{title, root}
-// }
 
 const colorNone = "\033[0m"
 
@@ -25,57 +15,67 @@ func GetLSColor() string {
 		return "\033[0;31m"
 	}
 
-	parts := strings.Split(lsColors, ":")
-	for _, p := range parts {
-		if strings.HasPrefix(p, "di=") {
-			code := strings.TrimPrefix(p, "di=")
-			return fmt.Sprintf("\033[%sm", code)
-		}
+	colorKey := "di="
+	keyId := strings.Index(lsColors, colorKey)
+
+	if keyId != -1 {
+		l := keyId + len(colorKey)
+		value := lsColors[l : l+5]
+		return fmt.Sprintf("\033[%sm", value)
 	}
 
 	return "\033[0;31m"
 }
 
-func (t *Tree) Print() {
-	dirColor := GetLSColor()
+type Tree struct {
+	ShowSize        bool
+	ShowConfigFiles bool
+	ShowFileExt     bool
+}
 
-	// vertical := "│"
-	// crossroad := "├──"
-	horizontal := "└──"
-	connectorWidth := 4
+func (t Tree) Print(path, title string) {
+	fmt.Println(title)
+	t.print(path, "")
+}
 
-	fmt.Println(t.Title)
+func (t Tree) print(path, prefix string) error {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return err
+	}
 
-	filepath.Walk(t.Root, func(path string, info fs.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
+	for i, entry := range entries {
+		isLastEntry := i == len(entries)-1
+		name := entry.Name()
+		isDir := entry.IsDir()
 
-		name := info.Name()
 		if strings.HasPrefix(name, ".") {
-			if path != t.Root && info.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+			continue
 		}
 
-		trimRoot := strings.TrimPrefix(path, t.Root)
-		depthParts := strings.Split(trimRoot, string(os.PathSeparator))
-		depth := len(depthParts) - 2
-
-		// get color
 		color := colorNone
-		if info.IsDir() {
-			color = dirColor
+		if isDir {
+			color = GetLSColor()
 		}
 
-		// build prefix
-		prefix := strings.Repeat(" ", depth*connectorWidth)
+		connector := "├──"
+		if isLastEntry {
+			connector = "└──"
+		}
 
-		connector := horizontal
+		fmt.Println(prefix + connector + " " + color + name + colorNone)
 
-		fmt.Printf("%d%s%s%s %s%s\n", depth, prefix, connector, color, info.Name(), colorNone)
+		if isDir {
+			newPrefix := prefix
+			if isLastEntry {
+				newPrefix += "    "
+			} else {
+				newPrefix += "│   "
+			}
 
-		return nil
-	})
+			t.print(filepath.Join(path, name), newPrefix)
+		}
+	}
+
+	return nil
 }
