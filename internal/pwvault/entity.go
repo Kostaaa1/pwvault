@@ -30,7 +30,7 @@ func (v *Vault) Init(c *config.Config) error {
 	return nil
 }
 
-func (v *Vault) Insert(name string, t encryptor.Type, pw string) error {
+func (v *Vault) Insert(name string, t encryptor.Type, pw []byte) error {
 	sepID := strings.LastIndexByte(name, os.PathSeparator)
 	dir := name[:sepID]
 	filename := name[sepID+1:]
@@ -52,6 +52,19 @@ func (v *Vault) Insert(name string, t encryptor.Type, pw string) error {
 		return fmt.Errorf("failed to encrypt the password using %s: %w", t.String(), err)
 	}
 
+	return nil
+}
+
+func (v *Vault) Remove(name string) error {
+	// root, err := fileutil.RootPath()
+	// if err != nil {
+	// 	return nil, err
+	// }
+
+	// path := filepath.Join(root, name)
+	// if _, err := os.Stat(path); err != nil && os.IsNotExist(err) {
+	// 	return
+	// }
 	return nil
 }
 

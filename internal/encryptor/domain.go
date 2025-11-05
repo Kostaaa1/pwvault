@@ -41,7 +41,7 @@ func (e Type) FileExt() string {
 
 type Encryptor interface {
 	Decrypt(filename string) ([]byte, error)
-	Encrypt(filename, msg string) error
+	Encrypt(filename string, msg []byte) error
 }
 
 func New(t Type) (Encryptor, error) {

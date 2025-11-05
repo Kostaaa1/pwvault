@@ -15,7 +15,7 @@ func newGPGEncryptor(recipients []string) Encryptor {
 	return &gpg{recipients}
 }
 
-func (r *gpg) Encrypt(name, msg string) error {
+func (r *gpg) Encrypt(name string, msg []byte) error {
 	if !strings.HasSuffix(name, ".gpg") {
 		name += ".gpg"
 	}
@@ -27,7 +27,7 @@ func (r *gpg) Encrypt(name, msg string) error {
 
 	// if file with name already exists, then gpg will ask user to overwrite it (this message is being caputred by stderr)
 	cmd := exec.Command("gpg", args...)
-	cmd.Stdin = strings.NewReader(msg)
+	cmd.Stdin = bytes.NewReader(msg)
 
 	_, err := cmd.CombinedOutput()
 	if err != nil {

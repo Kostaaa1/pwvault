@@ -11,18 +11,20 @@ import (
 	"github.com/Kostaaa1/pass/internal/config"
 	"github.com/Kostaaa1/pass/internal/encryptor"
 	"github.com/Kostaaa1/pass/internal/fileutil"
+	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/Kostaaa1/pass/pkg/tree"
 )
 
 func main() {
+	prompt.YesOrNo("Are you sure? [y/N]")
+
 	if len(os.Args) == 1 {
 		printTree(nil)
 		return
 	}
 
 	cmd := os.Args[1]
-
 	vault := pwvault.New()
 
 	switch cmd {
@@ -30,8 +32,10 @@ func main() {
 		handleInit(vault)
 	case "insert":
 		handleInsert(vault)
+	case "rm":
+		handleRemove(vault)
 	default:
-		handleShow(vault, cmd)
+		handleRead(vault, cmd)
 	}
 }
 
@@ -63,12 +67,12 @@ func convertToEncryptionType(s string) encryptor.Type {
 }
 
 func handleInit(v *pwvault.Vault) {
-	initCmd := flag.NewFlagSet("init", flag.ExitOnError)
-	passphrase := initCmd.String("passphrase", "", "")
-	gpgArgs := initCmd.String("gpg", "", "")
-	ageArgs := initCmd.String("age", "", "")
-	backend := initCmd.String("b", "gpg", "default encryption backend to use")
-	initCmd.Parse(os.Args[2:])
+	cmd := flag.NewFlagSet("init", flag.ExitOnError)
+	passphrase := cmd.String("passphrase", "", "")
+	gpgArgs := cmd.String("gpg", "", "")
+	ageArgs := cmd.String("age", "", "")
+	backend := cmd.String("b", "gpg", "default encryption backend to use")
+	cmd.Parse(os.Args[2:])
 
 	if *ageArgs == "" && *gpgArgs == "" && *passphrase == "" {
 		log.Fatal("encryption ids not provided")
@@ -98,18 +102,31 @@ func handleInit(v *pwvault.Vault) {
 }
 
 func handleInsert(v *pwvault.Vault) {
-	insertCmd := flag.NewFlagSet("insert", flag.ExitOnError)
-	backend := insertCmd.String("b", "gpg", "age | gpg | passphrase")
-	insertCmd.Parse(os.Args[:2])
+	cmd := flag.NewFlagSet("insert", flag.ExitOnError)
+	backend := cmd.String("b", "gpg", "age | gpg | passphrase")
+	cmd.Parse(os.Args[:2])
 
 	t := convertToEncryptionType(*backend)
 	name := os.Args[2]
 
-	passwordExample := "SKRTTTTTTTTT"
-	v.Insert(name, t, passwordExample)
+	pw, err := prompt.ReadPassword(name)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	v.Insert(name, t, pw)
 }
 
-func handleShow(v *pwvault.Vault, name string) {
+func handleRemove(v *pwvault.Vault) {
+	cmd := flag.NewFlagSet("rm", flag.ExitOnError)
+	cmd.Parse(os.Args[:2])
+
+	name := os.Args[2]
+	fmt.Println(name)
+}
+
+func handleRead(v *pwvault.Vault, name string) {
 	decrypted, err := v.Read(name)
 	if err != nil {
 		fmt.Println(err)

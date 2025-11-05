@@ -46,8 +46,12 @@ func (t Tree) print(path, prefix string) error {
 
 	for i, entry := range entries {
 		isLastEntry := i == len(entries)-1
-		name := entry.Name()
 		isDir := entry.IsDir()
+
+		name := entry.Name()
+		if !t.ShowFileExt {
+			name = strings.TrimSuffix(name, filepath.Ext(name))
+		}
 
 		if strings.HasPrefix(name, ".") {
 			continue
