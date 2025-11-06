@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -14,8 +15,13 @@ var (
 var rmCmd = &cobra.Command{
 	Use:   "rm",
 	Short: "Usage: pwvault rm [--recursive,-r] [--force,-f] pass-name",
+	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("rm called", args)
+		name := args[0]
+		if err := pwvault.Remove(name); err != nil {
+			fmt.Println(err)
+			return
+		}
 	},
 }
 

@@ -25,8 +25,8 @@ var initCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringArrayVar(&gpg, "gpg", []string{}, "GPG key IDs or fingerprints to save and use for encryption (repeat --gpg for multiple keys)")
-	rootCmd.PersistentFlags().StringArrayVar(&age, "age", []string{}, "")
-	rootCmd.PersistentFlags().StringVarP(&passphrase, "passphrase", "p", "", "master password phrase for decrypting the passwords")
+	rootCmd.Flags().StringArrayVar(&gpg, "gpg", []string{}, "GPG key IDs or fingerprints to save and use for encryption (repeat --gpg for multiple keys)")
+	rootCmd.Flags().StringArrayVar(&age, "age", []string{}, "")
+	rootCmd.Flags().StringVarP(&passphrase, "passphrase", "p", "", "master password phrase for decrypting the passwords")
 	rootCmd.AddCommand(initCmd)
 }

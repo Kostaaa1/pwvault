@@ -10,14 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	clipboardCopy = false
-)
-
 // readCmd represents the read command
 var readCmd = &cobra.Command{
 	Use:   "read",
-	Short: "A brief description of your command",
+	Short: "Read the password for specific name",
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
@@ -27,17 +23,11 @@ var readCmd = &cobra.Command{
 			return
 		}
 
-		if clipboardCopy {
-			fmt.Println("copy to clipboard")
-			return
-		}
-
 		fmt.Println(string(b))
 	},
 }
 
 func init() {
-	rootCmd.PersistentFlags().BoolVarP(&clipboardCopy, "clip", "c", false, "copy to clipboard")
 	rootCmd.AddCommand(readCmd)
 
 	// Here you will define your flags and configuration settings.

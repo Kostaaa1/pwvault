@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"runtime"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -32,54 +30,11 @@ func ReadPassword(name string) ([]byte, error) {
 	return pw, nil
 }
 
-type passwordReader int
-
-func (r passwordReader) Read(buf []byte) (int, error) {
-	return unix.Read(int(r), buf)
-}
-
-func readPasswordLine(reader io.Reader) ([]byte, error) {
-	var buf [1]byte
-	var ret []byte
-
-	for {
-		n, err := reader.Read(buf[:])
-		fmt.Println("READING: ", buf[0])
-		if n > 0 {
-			switch buf[0] {
-			case '\b':
-				if len(ret) > 0 {
-					ret = ret[:len(ret)-1]
-				}
-			case '\n':
-				if runtime.GOOS != "windows" {
-					return ret, nil
-				}
-				// otherwise ignore \n
-			case '\r':
-				if runtime.GOOS == "windows" {
-					return ret, nil
-				}
-				// otherwise ignore \r
-			default:
-				ret = append(ret, buf[0])
-			}
-			continue
-		}
-		if err != nil {
-			if err == io.EOF && len(ret) > 0 {
-				return ret, nil
-			}
-			return ret, err
-		}
-	}
-}
-
 func Confirm(question string) (bool, error) {
 	fmt.Print(question)
 	fd := int(os.Stdin.Fd())
 
-	termios, err := unix.IoctlGetTermios(fd, unix.TIOCGETA)
+	termios, err := unix.IoctlGetTermios(fd, unix.TCGETS)
 	if err != nil {
 		return false, err
 	}
@@ -89,13 +44,12 @@ func Confirm(question string) (bool, error) {
 	newState.Lflag |= unix.ISIG
 	newState.Iflag |= unix.ICRNL
 
-	if err := unix.IoctlSetTermios(fd, unix.TIOCSETA, &newState); err != nil {
+	if err := unix.IoctlSetTermios(fd, unix.TCSETS, &newState); err != nil {
 		return false, err
 	}
-	defer unix.IoctlSetTermios(fd, unix.TIOCSETA, termios)
+	defer unix.IoctlSetTermios(fd, unix.TCSETS, termios)
 
 	var b [1]byte
-
 	_, err = unix.Read(fd, b[:])
 	if err != nil {
 		return false, err
