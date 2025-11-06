@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"strings"
 
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
@@ -20,7 +21,9 @@ func readPassword(question string) []byte {
 
 func ReadPassword(name string) ([]byte, error) {
 	pw := readPassword(fmt.Sprintf("Enter password for %s: ", name))
+	fmt.Println("")
 	pw2 := readPassword(fmt.Sprintf("Retype password for %s: ", name))
+	fmt.Println("")
 
 	if string(pw) != string(pw2) {
 		return nil, errors.New("error: the entered passwords do not match")
@@ -72,7 +75,8 @@ func readPasswordLine(reader io.Reader) ([]byte, error) {
 	}
 }
 
-func YesOrNo(question string) (bool, error) {
+func Confirm(question string) (bool, error) {
+	fmt.Print(question)
 	fd := int(os.Stdin.Fd())
 
 	termios, err := unix.IoctlGetTermios(fd, unix.TIOCGETA)
@@ -81,8 +85,8 @@ func YesOrNo(question string) (bool, error) {
 	}
 
 	newState := *termios
-	// newState.Lflag &^= unix.ECHO
-	newState.Lflag |= unix.ICANON | unix.ISIG
+	newState.Lflag &^= unix.ECHO | unix.ICANON
+	newState.Lflag |= unix.ISIG
 	newState.Iflag |= unix.ICRNL
 
 	if err := unix.IoctlSetTermios(fd, unix.TIOCSETA, &newState); err != nil {
@@ -90,12 +94,21 @@ func YesOrNo(question string) (bool, error) {
 	}
 	defer unix.IoctlSetTermios(fd, unix.TIOCSETA, termios)
 
-	b, err := readPasswordLine(passwordReader(fd))
+	var b [1]byte
+
+	_, err = unix.Read(fd, b[:])
 	if err != nil {
 		return false, err
 	}
 
-	fmt.Println("ASNWER: ", string(b))
+	fmt.Println()
 
-	return false, nil
+	switch strings.ToLower(string(b[0])) {
+	case "\n", "y":
+		return true, nil
+	case "n":
+		return false, nil
+	default:
+		return false, nil
+	}
 }

@@ -1,6 +1,7 @@
 package pwvault
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"github.com/Kostaaa1/pass/internal/config"
 	"github.com/Kostaaa1/pass/internal/encryptor"
 	"github.com/Kostaaa1/pass/internal/fileutil"
+	"github.com/Kostaaa1/pass/internal/prompt"
 )
 
 type Data struct {
@@ -16,37 +18,29 @@ type Data struct {
 	Hash []byte `json:"hash"`
 }
 
-type Vault struct{}
-
-func New() *Vault {
-	return &Vault{}
-}
-
-func (v *Vault) Init(c *config.Config) error {
-	if _, err := config.SetupTree(nil, c); err != nil {
+func Init(c *config.Config) error {
+	if _, err := config.Init(nil, c); err != nil {
 		return fmt.Errorf("failed to initialize the config: %w\nn", err)
 	}
 	fmt.Println("Password vault initialized")
 	return nil
 }
 
-func (v *Vault) Insert(name string, t encryptor.Type, pw []byte) error {
+func Insert(name string, t encryptor.Type, pw []byte) error {
 	sepID := strings.LastIndexByte(name, os.PathSeparator)
 	dir := name[:sepID]
 	filename := name[sepID+1:]
 
-	dirWithRoot, err := config.SetupTree(&dir, nil)
+	dirWithRoot, err := config.Init(&dir, nil)
 	if err != nil {
 		return err
 	}
+	path := filepath.Join(dirWithRoot, filename+t.FileExt())
 
 	e, err := encryptor.New(t)
 	if err != nil {
 		return err
 	}
-
-	path := filepath.Join(dirWithRoot, filename+t.FileExt())
-	// Proveri da li ovaj fajl vec postoji, postavi pitanej za overwrite
 
 	if err := e.Encrypt(path, pw); err != nil {
 		return fmt.Errorf("failed to encrypt the password using %s: %w", t.String(), err)
@@ -55,33 +49,62 @@ func (v *Vault) Insert(name string, t encryptor.Type, pw []byte) error {
 	return nil
 }
 
-func (v *Vault) Remove(name string) error {
-	// root, err := fileutil.RootPath()
-	// if err != nil {
-	// 	return nil, err
-	// }
+func Remove(name string) error {
+	root, err := fileutil.RootPath()
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(root, name)
 
-	// path := filepath.Join(root, name)
-	// if _, err := os.Stat(path); err != nil && os.IsNotExist(err) {
-	// 	return
-	// }
+	answer, err := prompt.Confirm(fmt.Sprintf("Are you sure you would like to delete %s? [y/N] ", name))
+	if err != nil {
+		return err
+	}
+
+	if answer {
+		return os.Remove(path)
+	}
+
 	return nil
 }
 
-func (v *Vault) Read(name string) ([]byte, error) {
+func getTypeFromPathname(fullPath, name string) (encryptor.Type, error) {
+	types := encryptor.ValidateFileType(fullPath)
+
+	if len(types) == 0 {
+		return -1, fmt.Errorf("error: %s is not in the password vault", name)
+	}
+
+	t := types[0]
+	if len(types) > 1 {
+		// TODO: prompt user to choose the option if multiple files are found.
+		fmt.Println("prompting user to choose the type between: ", types)
+		panic(errors.New("not implemented"))
+	}
+
+	return t, nil
+}
+
+func Read(name string) ([]byte, error) {
 	root, err := fileutil.RootPath()
 	if err != nil {
 		return nil, err
 	}
+	fullPath := filepath.Join(root, name)
 
-	path := filepath.Join(root, name+".gpg")
-
-	e, err := encryptor.New(encryptor.EncryptionGPG)
+	t, err := getTypeFromPathname(fullPath, name)
 	if err != nil {
 		return nil, err
 	}
 
-	decrypted, err := e.Decrypt(path)
+	fullPath = fullPath + t.FileExt()
+
+	e, err := encryptor.New(t)
+	if err != nil {
+		return nil, err
+	}
+
+	decrypted, err := e.Decrypt(fullPath)
 	if err != nil {
 		return nil, err
 	}

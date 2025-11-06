@@ -2,41 +2,56 @@ package encryptor
 
 import (
 	"errors"
+	"os"
+	"strings"
 
 	"github.com/Kostaaa1/pass/internal/config"
 )
 
-type Type string
+type Type int
 
 const (
-	EncryptionGPG  Type = "gpg"
-	EncryptionAge  Type = "age"
-	EncryptionPass Type = "passphrase"
+	GPG Type = iota
+	Age
+	Pass
+	last
 )
 
-func (e Type) IsValid() bool {
+func (e Type) IsVaild() bool {
 	switch e {
-	case EncryptionGPG, EncryptionAge, EncryptionPass:
+	case GPG, Age, Pass:
 		return true
 	default:
 		return false
 	}
 }
 
+func TypeFromString(s string) (Type, error) {
+	switch strings.ToLower(s) {
+	case "gpg":
+		return GPG, nil
+	case "age":
+		return Age, nil
+	case "pass", "pw", "passphrase", "password":
+		return Pass, nil
+	}
+	return -1, errors.New("invalid encryption type")
+}
+
 func (e Type) String() string {
-	return string(e)
+	switch e {
+	case GPG:
+		return "gpg"
+	case Age:
+		return "age"
+	case Pass:
+		return "pw"
+	}
+	return ""
 }
 
 func (e Type) FileExt() string {
-	switch e {
-	case EncryptionGPG:
-		return ".gpg"
-	case EncryptionAge:
-		return ".age"
-	case EncryptionPass:
-		return ".pw"
-	}
-	return ""
+	return "." + e.String()
 }
 
 type Encryptor interface {
@@ -45,24 +60,31 @@ type Encryptor interface {
 }
 
 func New(t Type) (Encryptor, error) {
-	// ensure that pathname has extension based on type
-	c, err := config.Read()
-	if err != nil {
-		return nil, err
-	}
+	conf := config.Read()
 
 	var e Encryptor
 
 	switch t {
-	case EncryptionGPG:
-		e = newGPGEncryptor(c.GPG)
+	case GPG:
+		e = newGPGEncryptor(conf.GPG)
 		// case EncryptionAge:
 		// case EncryptionPass:
 	}
 
-	if e == nil {
-		return nil, errors.New("invalid encryption type")
-	}
-
 	return e, nil
+}
+
+// Name is a file path. It is used to detect which type do exist for this file. It could be the keys where same path name can be inserted with different encryption backend: myemail@gmail.com.gpg or myemail@gmail.com.age. if there are more types for single name, user should be prompted to choose which one to use for decryption. if []Type is empty then there are not valid keys for this name.
+func ValidateFileType(name string) []Type {
+	// TODO: test for -1. no need to iterate over last
+	var types []Type
+	for t := Type(0); t < last; t++ {
+		if t.FileExt() != "" {
+			n := name + t.FileExt()
+			if _, err := os.Stat(n); err == nil {
+				types = append(types, t)
+			}
+		}
+	}
+	return types
 }
