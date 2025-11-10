@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	forceRemove     bool
-	recursiveRemove bool
+	force     bool
+	recursive bool
 )
 
 var rmCmd = &cobra.Command{
@@ -17,8 +17,8 @@ var rmCmd = &cobra.Command{
 	Short: "Usage: pwvault rm [--recursive,-r] [--force,-f] pass-name",
 	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		name := args[0]
-		if err := pwvault.Remove(name); err != nil {
+		err := pwvault.Remove(args[0], force, recursive)
+		if err != nil {
 			fmt.Println(err)
 			return
 		}
@@ -26,7 +26,7 @@ var rmCmd = &cobra.Command{
 }
 
 func init() {
-	rmCmd.PersistentFlags().BoolVarP(&forceRemove, "force", "f", false, "")
-	rmCmd.PersistentFlags().BoolVarP(&recursiveRemove, "recursive", "r", false, "")
+	rmCmd.Flags().BoolVarP(&force, "force", "f", false, "You won't be prompted for confirmation")
+	rmCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Recursive remove")
 	rootCmd.AddCommand(rmCmd)
 }

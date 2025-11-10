@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -18,7 +16,7 @@ var insertCmd = &cobra.Command{
 	Args:  cobra.MinimumNArgs(1),
 	Short: "Usage: pass insert [--echo,-e | --multiline,-m] [--force,-f] pass-name",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("insert called", args, multiline, forceInsert, echoInsert, armor)
+		// fmt.Println("insert called", args, multiline, forceInsert, echoInsert, armor)
 	},
 }
 

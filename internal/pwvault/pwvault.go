@@ -1,7 +1,6 @@
 package pwvault
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,7 +8,7 @@ import (
 
 	"github.com/Kostaaa1/pass/internal/config"
 	"github.com/Kostaaa1/pass/internal/encryptor"
-	"github.com/Kostaaa1/pass/internal/fileutil"
+	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/Kostaaa1/pass/pkg/tree"
 )
@@ -50,41 +49,45 @@ func Insert(name string, t encryptor.Type, pw []byte) error {
 	return nil
 }
 
-func Remove(name string) error {
-	root, err := fileutil.RootPath()
+func Remove(name string, force, recursive bool) error {
+	root, err := fs.RootPath()
 	if err != nil {
 		return err
 	}
 	path := filepath.Join(root, name)
 
-	if info, err := os.Stat(path); err != nil && os.IsNotExist(err) {
-		return fmt.Errorf("error: %s is not in password vault", name)
-	} else if err == nil && info.IsDir() {
-		return fmt.Errorf("rm: cannot remove '%s' - it is a directory", path)
+	if info, err := os.Stat(path); err == nil {
+		if info.IsDir() {
+			return fmt.Errorf("failed to remove %s: is a directory", path)
+		}
 	}
 
-	t, err := getTypeFromPathname(path, name)
+	t, err := discoverEncryptionType(path, name)
 	if err != nil {
 		return err
 	}
 
-	question := fmt.Sprintf("Are you sure you would like to delete %s? [y/N] ", name)
+	path = path + t.FileExt()
+	answer := true
 
-	answer, err := prompt.Confirm(question)
-	if err != nil {
-		return err
+	if !force {
+		question := fmt.Sprintf("Are you sure you would like to delete %s? [y/N] ", name)
+		answer, err = prompt.Confirm(question)
+		if err != nil {
+			return err
+		}
 	}
 
 	if answer {
-		n := path + t.FileExt()
-		fmt.Printf("rm: removed '%s'", n)
-		return os.Remove(n)
+		fmt.Printf("rm: removed '%s'\n", path)
+		// delete file and delete all empty parent dirs up to root
+		return fs.RemoveWithEmptyEntries(root, path)
 	}
 
 	return nil
 }
 
-func getTypeFromPathname(fullPath, name string) (encryptor.Type, error) {
+func discoverEncryptionType(fullPath, name string) (encryptor.Type, error) {
 	types := encryptor.ValidateFileType(fullPath)
 
 	if len(types) == 0 {
@@ -94,16 +97,15 @@ func getTypeFromPathname(fullPath, name string) (encryptor.Type, error) {
 	t := types[0]
 
 	if len(types) > 1 {
-		// TODO: prompt user to choose the option if multiple files are found.
 		fmt.Println("prompting user to choose the type between: ", types)
-		panic(errors.New("not implemented"))
+		panic("TODO: multiple encryption types detected for this name. NOT IMPLEMENTED")
 	}
 
 	return t, nil
 }
 
 func Read(name string) ([]byte, error) {
-	root, err := fileutil.RootPath()
+	root, err := fs.RootPath()
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +117,7 @@ func Read(name string) ([]byte, error) {
 		return nil, nil
 	}
 
-	t, err := getTypeFromPathname(fullPath, name)
+	t, err := discoverEncryptionType(fullPath, name)
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +128,7 @@ func Read(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	decrypted, err := e.Decrypt(fullPath)
 	if err != nil {
 		return nil, err

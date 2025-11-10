@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Kostaaa1/pass/internal/fileutil"
+	"github.com/Kostaaa1/pass/internal/fs"
 )
 
 // NOTE: symmetric keys should not be pushed to github, they are purely local based
@@ -34,7 +34,7 @@ var (
 )
 
 func Read() *Config {
-	root, err := fileutil.PersistRootPath()
+	root, err := fs.PersistRootPath()
 	if err != nil {
 		panic(err)
 	}
@@ -73,14 +73,14 @@ func write(name string, c *Config) error {
 }
 
 func Init(name *string, c *Config) (string, error) {
-	root, err := fileutil.PersistRootPath()
+	root, err := fs.PersistRootPath()
 	if err != nil {
 		return "", err
 	}
 
 	if name != nil {
 		root = filepath.Join(root, *name)
-		if err := fileutil.Mkdir(root); err != nil {
+		if err := fs.Mkdir(root); err != nil {
 			return "", err
 		}
 	}

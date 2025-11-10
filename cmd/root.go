@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Kostaaa1/pass/internal/fileutil"
+	"github.com/Kostaaa1/pass/internal/clipboard"
 	"github.com/Kostaaa1/pass/internal/pwvault"
-	"github.com/Kostaaa1/pass/pkg/tree"
 	"github.com/spf13/cobra"
 )
 
 var (
-	copy bool
+	appName = "Password Vault"
+	copy    bool
 )
 
 var rootCmd = &cobra.Command{
@@ -20,27 +20,32 @@ var rootCmd = &cobra.Command{
 	Long:  ``,
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		if len(args) == 1 {
-			b, err := pwvault.Read(args[0])
-			if err != nil {
-				fmt.Println(err)
-				return
-			}
-
-			if copy {
-			}
-
-			fmt.Println(string(b))
+		if len(args) == 0 {
+			lsCmd.Run(cmd, args)
 			return
 		}
-
-		root, _ := fileutil.RootPath()
-		(tree.Tree{}).Print(root, "Password Vault")
-		return
+		handleRead(args[0])
 	},
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
+func handleRead(name string) {
+	b, err := pwvault.Read(name)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+
+	msg := string(b)
+
+	if copy {
+		if err := clipboard.Copy(msg); err != nil {
+			fmt.Printf("failed to copy to clipboard: %v\n", err)
+		}
+	} else {
+		fmt.Println(msg)
+	}
+}
+
 func Execute() {
 	err := rootCmd.Execute()
 	if err != nil {
