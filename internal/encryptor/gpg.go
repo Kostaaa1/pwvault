@@ -2,6 +2,7 @@ package encryptor
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -9,15 +10,18 @@ import (
 
 type gpg struct {
 	recipients []string
+	armor      bool
 }
 
 func newGPGEncryptor(recipients []string) Encryptor {
-	return &gpg{recipients}
+	return &gpg{
+		recipients: recipients,
+	}
 }
 
 func (r *gpg) Encrypt(name string, msg []byte) error {
 	if !strings.HasSuffix(name, ".gpg") {
-		name += ".gpg"
+		return errors.New("name does not have '.gpg' suffix")
 	}
 
 	args := []string{"--encrypt", "--armor", "--output", name}

@@ -13,21 +13,18 @@ import (
 )
 
 func readPassword(question string) []byte {
-	fmt.Println(question)
+	fmt.Print(question)
 	byteInput, _ := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println("")
 	return bytes.TrimSpace(byteInput)
 }
 
 func ReadPassword(name string) ([]byte, error) {
 	pw := readPassword(fmt.Sprintf("Enter password for %s: ", name))
-	fmt.Println("")
 	pw2 := readPassword(fmt.Sprintf("Retype password for %s: ", name))
-	fmt.Println("")
-
 	if string(pw) != string(pw2) {
 		return nil, errors.New("error: the entered passwords do not match")
 	}
-
 	return pw, nil
 }
 

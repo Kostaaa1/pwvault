@@ -17,8 +17,7 @@ var rmCmd = &cobra.Command{
 	Short: "Usage: pwvault rm [--recursive,-r] [--force,-f] pass-name",
 	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		err := pwvault.Remove(args[0], force, recursive)
-		if err != nil {
+		if err := pwvault.Remove(args[0], force, recursive); err != nil {
 			fmt.Println(err)
 			return
 		}

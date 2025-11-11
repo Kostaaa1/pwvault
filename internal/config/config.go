@@ -72,6 +72,7 @@ func write(name string, c *Config) error {
 	return nil
 }
 
+// REVISIT
 func Init(name *string, c *Config) (string, error) {
 	root, err := fs.PersistRootPath()
 	if err != nil {

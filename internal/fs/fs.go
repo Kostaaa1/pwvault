@@ -2,8 +2,10 @@ package fs
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 var (
@@ -42,6 +44,47 @@ func PersistRootPath() (string, error) {
 	return root, nil
 }
 
+func WalkAndRemove(dirPath string) error {
+	info, err := os.Stat(dirPath)
+	if err != nil && os.IsNotExist(err) {
+		return fmt.Errorf("directory does not exist: %s", dirPath)
+	}
+
+	if !info.IsDir() {
+		return fmt.Errorf("input path is not directory: %s", dirPath)
+	}
+
+	var dirs []string
+
+	err = filepath.Walk(dirPath, func(path string, info fs.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(filepath.Base(path), ".") {
+			return nil
+		}
+		if info.IsDir() {
+			dirs = append(dirs, path)
+			return nil
+		}
+		fmt.Printf("removed '%s'\n", path)
+		return os.Remove(path)
+	})
+
+	if err != nil {
+		return err
+	}
+
+	for i := len(dirs) - 1; i >= 0; i-- {
+		dir := dirs[i]
+		fmt.Printf("removed directory '%s'\n", dir)
+		_ = os.Remove(dir)
+	}
+
+	return nil
+}
+
+// Removes all entries from path (up until the root) and removes all empty directories along the way. if will break if parent directory is not empty.
 func RemoveWithEmptyEntries(root, path string) error {
 	for {
 		if root == path || path == "/" || path == "." {
@@ -62,11 +105,9 @@ func RemoveWithEmptyEntries(root, path string) error {
 			if err != nil {
 				return fmt.Errorf("failed to read dir %s: %v", path, err)
 			}
-
 			if len(entries) > 0 {
 				return nil
 			}
-
 			if err := os.Remove(path); err != nil {
 				return fmt.Errorf("failed to remove dir %s: %v", path, err)
 			}
