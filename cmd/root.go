@@ -1,11 +1,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/Kostaaa1/pass/internal/clipboard"
-	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -24,27 +21,25 @@ var rootCmd = &cobra.Command{
 			lsCmd.Run(cmd, args)
 			return
 		}
-		handleRead(args[0])
+		showCmd.Run(cmd, args)
 	},
 }
 
-func handleRead(name string) {
-	b, err := pwvault.Read(name)
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
-
-	msg := string(b)
-
-	if copy {
-		if err := clipboard.Copy(msg); err != nil {
-			fmt.Printf("failed to copy to clipboard: %v\n", err)
-		}
-	} else {
-		fmt.Println(msg)
-	}
-}
+// func handleRead(name string) {
+// 	b, err := pwvault.Read(name)
+// 	if err != nil {
+// 		fmt.Println(err)
+// 		return
+// 	}
+// 	msg := string(b)
+// 	if copy {
+// 		if err := clipboard.Copy(msg); err != nil {
+// 			fmt.Printf("failed to copy to clipboard: %v\n", err)
+// 		}
+// 	} else {
+// 		fmt.Println(msg)
+// 	}
+// }
 
 func Execute() {
 	err := rootCmd.Execute()

@@ -2,6 +2,7 @@ package encryptor
 
 import (
 	"errors"
+	"io"
 	"os"
 	"strings"
 
@@ -55,8 +56,8 @@ func (e Type) FileExt() string {
 }
 
 type Encryptor interface {
-	Decrypt(filename string) ([]byte, error)
-	Encrypt(filename string, msg []byte) error
+	Decrypt(r io.Reader) ([]byte, error)
+	Encrypt(w io.Writer, msg []byte) error
 }
 
 func New(t Type) (Encryptor, error) {

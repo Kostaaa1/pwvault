@@ -23,7 +23,6 @@ func discoverEncryptionType(fullPath, name string) (encryptor.Type, error) {
 	}
 
 	t := types[0]
-
 	if len(types) > 1 {
 		fmt.Println("prompting user to choose the type between: ", types)
 		panic("TODO: multiple encryption types detected for this name. NOT IMPLEMENTED")

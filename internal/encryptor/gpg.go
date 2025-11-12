@@ -14,9 +14,7 @@ type gpg struct {
 }
 
 func newGPGEncryptor(recipients []string) Encryptor {
-	return &gpg{
-		recipients: recipients,
-	}
+	return &gpg{recipients: recipients}
 }
 
 func (r *gpg) Encrypt(name string, msg []byte) error {
@@ -43,7 +41,6 @@ func (r *gpg) Encrypt(name string, msg []byte) error {
 
 func (r *gpg) Decrypt(name string) ([]byte, error) {
 	cmd := exec.Command("gpg", "--quiet", "--decrypt", name)
-	// GPG uses pinentry prompt for the passphrase dialog. Since fd are set to nil by exec command, gpg does not have tty to talk to, so we set
 	cmd.Stdin = os.Stdin
 
 	out, err := cmd.CombinedOutput()

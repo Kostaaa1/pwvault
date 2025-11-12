@@ -15,7 +15,7 @@ var (
 func Mkdir(name string) error {
 	_, err := os.Stat(name)
 	if err != nil && os.IsNotExist(err) {
-		if err := os.MkdirAll(name, 0700); err != nil {
+		if err := os.MkdirAll(name, 0600); err != nil {
 			return err
 		}
 		fmt.Printf("mkdir: created directory '%s'\n", name)
@@ -113,6 +113,7 @@ func RemoveWithEmptyEntries(root, path string) error {
 			}
 		}
 
+		fmt.Printf("rm: '%s'\n", path)
 		path = filepath.Dir(path)
 	}
 }

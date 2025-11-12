@@ -1,43 +1,34 @@
 package pwvault
 
-import (
-	"os"
-	"path/filepath"
+// func Read(name string) ([]byte, error) {
+// 	root, err := fs.RootPath()
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	fullPath := filepath.Join(root, name)
 
-	"github.com/Kostaaa1/pass/internal/encryptor"
-	"github.com/Kostaaa1/pass/internal/fs"
-	"github.com/Kostaaa1/pass/pkg/tree"
-)
+// 	info, err := os.Stat(fullPath)
+// 	if err == nil && info.IsDir() {
+// 		(tree.Tree{}).Print(fullPath, info.Name())
+// 		return nil, nil
+// 	}
 
-func Read(name string) ([]byte, error) {
-	root, err := fs.RootPath()
-	if err != nil {
-		return nil, err
-	}
-	fullPath := filepath.Join(root, name)
+// 	t, err := discoverEncryptionType(fullPath, name)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	info, err := os.Stat(fullPath)
-	if err == nil && info.IsDir() {
-		(tree.Tree{}).Print(fullPath, info.Name())
-		return nil, nil
-	}
+// 	fullPath = fullPath + t.FileExt()
 
-	t, err := discoverEncryptionType(fullPath, name)
-	if err != nil {
-		return nil, err
-	}
+// 	e, err := encryptor.New(t)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	fullPath = fullPath + t.FileExt()
+// 	decrypted, err := e.Decrypt(fullPath)
+// 	if err != nil {
+// 		return nil, err
+// 	}
 
-	e, err := encryptor.New(t)
-	if err != nil {
-		return nil, err
-	}
-
-	decrypted, err := e.Decrypt(fullPath)
-	if err != nil {
-		return nil, err
-	}
-
-	return decrypted, nil
-}
+// 	return decrypted, nil
+// }
