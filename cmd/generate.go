@@ -8,6 +8,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	underline = "\033[4m"
+	bold      = "\033[1m"
+	reset     = "\033[0m"
+	yellow    = "\033[0;93m"
+)
+
 var (
 	noSymbols bool
 )
@@ -52,6 +59,9 @@ var generateCmd = &cobra.Command{
 			fmt.Println(err)
 			return
 		}
+
+		fmt.Printf("%sThe generated password for %s%s%s is:\n", bold, underline, name, reset)
+		fmt.Printf("%s%s%s%s\n", bold, yellow, pw, reset)
 	},
 }
 

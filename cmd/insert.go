@@ -60,7 +60,8 @@ func resolveEncryptorAndPath(name, backend string) (encryptor.Type, string, erro
 }
 
 func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	dir := filepath.Dir(path)
+	if err := fs.Mkdir(dir); err != nil {
 		return err
 	}
 
