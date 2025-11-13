@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	Expire = time.Second * 10
+	Expire = time.Second * 45
 )
 
 func Copy(msg string) error {
@@ -18,18 +18,18 @@ func Copy(msg string) error {
 	case "darwin":
 		err = pbcopy(msg)
 	case "linux":
-		err = xcopy(msg)
+		err = xclip(msg)
 	case "windows":
 	}
 
 	return err
 }
 
-func xcopy(msg string) error {
-	copyCmd := fmt.Sprintf(`echo "%s" | xcopy -selection clipboard`, msg)
+func xclip(msg string) error {
+	copyCmd := fmt.Sprintf(`echo "%s" | xclip -selection clipboard`, msg)
 	err := exec.Command("bash", "-c", copyCmd).Run()
 
-	expireCmd := fmt.Sprintf(`(sleep %s && echo " " | xcopy -selection clipboard)&`, Expire.String())
+	expireCmd := fmt.Sprintf(`(sleep %s && echo " " | xclip -selection clipboard)&`, Expire.String())
 	exec.Command("bash", "-c", expireCmd).Start()
 
 	return err

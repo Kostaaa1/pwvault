@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -28,10 +29,25 @@ func ReadPassword(name string) ([]byte, error) {
 	return pw, nil
 }
 
+func Multiline(name string) ([]byte, error) {
+	fmt.Printf("Enter message of %s. Press Ctrl+D when finished:\n\n", name)
+
+	var data []byte
+
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		data = append(data, scanner.Bytes()...)
+		data = append(data, '\n')
+	}
+
+	return bytes.TrimSpace(data), nil
+}
+
+// why the fuck am i using termios... just use scanner with os.Stdin
 func Confirm(question string) (bool, error) {
 	fmt.Print(question)
-	fd := int(os.Stdin.Fd())
 
+	fd := int(os.Stdin.Fd())
 	termios, err := unix.IoctlGetTermios(fd, getTermios)
 	if err != nil {
 		return false, err

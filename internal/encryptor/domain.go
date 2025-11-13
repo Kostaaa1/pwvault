@@ -2,7 +2,6 @@ package encryptor
 
 import (
 	"errors"
-	"io"
 	"os"
 	"strings"
 
@@ -12,15 +11,15 @@ import (
 type Type int
 
 const (
-	GPG Type = iota
-	Age
-	Pass
-	last
+	TypeGPG Type = iota
+	TypeAge
+	TypePass
+	typeCount
 )
 
 func (e Type) IsVaild() bool {
 	switch e {
-	case GPG, Age, Pass:
+	case TypeGPG, TypeAge, TypePass:
 		return true
 	default:
 		return false
@@ -30,22 +29,22 @@ func (e Type) IsVaild() bool {
 func TypeFromString(s string) (Type, error) {
 	switch strings.ToLower(s) {
 	case "gpg":
-		return GPG, nil
+		return TypeGPG, nil
 	case "age":
-		return Age, nil
+		return TypeAge, nil
 	case "pass", "pw", "passphrase", "password":
-		return Pass, nil
+		return TypePass, nil
 	}
 	return -1, errors.New("invalid encryption type")
 }
 
 func (e Type) String() string {
 	switch e {
-	case GPG:
+	case TypeGPG:
 		return "gpg"
-	case Age:
+	case TypeAge:
 		return "age"
-	case Pass:
+	case TypePass:
 		return "pw"
 	}
 	return ""
@@ -56,8 +55,8 @@ func (e Type) FileExt() string {
 }
 
 type Encryptor interface {
-	Decrypt(r io.Reader) ([]byte, error)
-	Encrypt(w io.Writer, msg []byte) error
+	Encrypt(dstPath string, msg []byte) error
+	Decrypt(srcPath string) ([]byte, error)
 }
 
 func New(t Type) (Encryptor, error) {
@@ -66,7 +65,7 @@ func New(t Type) (Encryptor, error) {
 	var e Encryptor
 
 	switch t {
-	case GPG:
+	case TypeGPG:
 		e = newGPGEncryptor(conf.GPG)
 		// case EncryptionAge:
 		// case EncryptionPass:
@@ -79,7 +78,7 @@ func New(t Type) (Encryptor, error) {
 func ValidateFileType(name string) []Type {
 	// TODO: test for -1. no need to iterate over last
 	var types []Type
-	for t := Type(0); t < last; t++ {
+	for t := Type(0); t < typeCount; t++ {
 		if t.FileExt() != "" {
 			n := name + t.FileExt()
 			if _, err := os.Stat(n); err == nil {

@@ -15,10 +15,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// showCmd represents the show command
 var showCmd = &cobra.Command{
 	Use:   "show",
-	Short: "show the password for specific name",
+	Short: "show the password for specific entry name",
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
@@ -42,14 +41,6 @@ var showCmd = &cobra.Command{
 		}
 
 		fullPath = fullPath + t.FileExt()
-		fmt.Println(fullPath)
-
-		f, err := os.OpenFile(fullPath, os.O_RDONLY, 0600)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-		defer f.Close()
 
 		e, err := encryptor.New(t)
 		if err != nil {
@@ -57,13 +48,14 @@ var showCmd = &cobra.Command{
 			return
 		}
 
-		data, err := e.Decrypt(f)
+		data, err := e.Decrypt(fullPath)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
 		if copy {
+			fmt.Printf("Copied %s to clipboard: Clearing in %s seconds.\n", name, clipboard.Expire.String())
 			clipboard.Copy(string(data))
 		} else {
 			fmt.Println(string(data))

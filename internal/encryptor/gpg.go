@@ -2,10 +2,8 @@ package encryptor
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"os/exec"
-	"strings"
 )
 
 type gpg struct {
@@ -17,36 +15,35 @@ func newGPGEncryptor(recipients []string) Encryptor {
 	return &gpg{recipients: recipients}
 }
 
-func (r *gpg) Encrypt(name string, msg []byte) error {
-	if !strings.HasSuffix(name, ".gpg") {
-		return errors.New("name does not have '.gpg' suffix")
-	}
-
-	args := []string{"--encrypt", "--armor", "--output", name}
+func (r *gpg) Encrypt(dstPath string, msg []byte) error {
+	args := []string{"--encrypt", "--quiet", "--armor", "--output", dstPath}
 	for _, recipient := range r.recipients {
 		args = append(args, "--recipient", recipient)
 	}
 
-	// if file with name already exists, then gpg will ask user to overwrite it (this message is being caputred by stderr)
 	cmd := exec.Command("gpg", args...)
 	cmd.Stdin = bytes.NewReader(msg)
+	cmd.Stderr = os.Stderr
+	cmd.Stdout = os.Stdout
 
-	_, err := cmd.CombinedOutput()
-	if err != nil {
+	if err := cmd.Run(); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func (r *gpg) Decrypt(name string) ([]byte, error) {
-	cmd := exec.Command("gpg", "--quiet", "--decrypt", name)
-	cmd.Stdin = os.Stdin
+func (e *gpg) Decrypt(path string) ([]byte, error) {
+	cmd := exec.Command("gpg", "--quiet", "--decrypt", path)
 
-	out, err := cmd.CombinedOutput()
-	if err != nil {
+	cmd.Stdin = os.Stdin
+	out := new(bytes.Buffer)
+	cmd.Stdout = out
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
 		return nil, err
 	}
 
-	return bytes.TrimSpace(out), nil
+	return bytes.TrimSpace(out.Bytes()), nil
 }

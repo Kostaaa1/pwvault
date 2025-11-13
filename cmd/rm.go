@@ -50,7 +50,7 @@ var rmCmd = &cobra.Command{
 			}
 		}
 
-		if info.IsDir() {
+		if info != nil && info.IsDir() {
 			if recursive {
 				if err := fs.WalkAndRemove(path); err != nil {
 					fmt.Println(err)
@@ -66,43 +66,6 @@ var rmCmd = &cobra.Command{
 			fmt.Println(err)
 			return
 		}
-		fmt.Printf("rm: removed '%s'\n", path)
-
-		// } else if err == nil && info.IsDir() {
-		// 	fmt.Printf("rm: '%s': is a directory")
-		// 	return
-		// }
-
-		// if info.IsDir() {
-		// 	if recursive {
-		// 		if err := fs.WalkAndRemove(path); err != nil {
-		// 			fmt.Println(err)
-		// 			return
-		// 		}
-		// 		return
-		// 	}
-		// }
-
-		// if recursive {
-		// 	if err := fs.WalkAndRemove(path); err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// 	return
-		// }
-
-		// if info != nil && info.IsDir() {
-		// 	if err := os.Remove(path); err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// } else {
-		// 	if err := fs.RemoveWithEmptyEntries(root, path); err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// 	fmt.Printf("rm: removed '%s'\n", path)
-		// }
 	},
 }
 

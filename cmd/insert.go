@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 
@@ -41,33 +40,25 @@ var insertCmd = &cobra.Command{
 		path := filepath.Join(root, name)
 		pathWithType := path + t.FileExt()
 
-		if _, err := os.Stat(pathWithType); err == nil {
-			question := fmt.Sprintf("Password already exists for '%s'. Overwrite it? [Y/n] ", name)
-			answer, err := prompt.Confirm(question)
-			if err != nil {
-				fmt.Println(err)
-				return
-			}
-
-			if !answer {
-				return
-			}
-		}
-
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			log.Fatal(err)
-			return
-		}
-
-		f, err := os.OpenFile(pathWithType, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
-		if err != nil {
-			log.Fatal(err)
-			return
-		}
-		defer f.Close()
+		// if _, err := os.Stat(pathWithType); err == nil {
+		// 	q := fmt.Sprintf("Password already exists for '%s'. Overwrite it? [Y/n] ", name)
+		// 	answer, err := prompt.Confirm(q)
+		// 	if err != nil {
+		// 		fmt.Println(err)
+		// 		return
+		// 	}
+		// 	if !answer {
+		// 		return
+		// 	}
+		// }
 
 		data, err := getDataForEncryption(name)
 		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		if err := os.MkdirAll(filepath.Dir(pathWithType), 0700); err != nil {
 			fmt.Println(err)
 			return
 		}
@@ -78,29 +69,24 @@ var insertCmd = &cobra.Command{
 			return
 		}
 
-		if err := e.Encrypt(f, data); err != nil {
+		if err := e.Encrypt(pathWithType, data); err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		if err := os.Chmod(pathWithType, 0600); err != nil {
 			fmt.Println(err)
 			return
 		}
 	},
 }
 
-func init() {
-	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
-	insertCmd.Flags().StringVarP(&backend, "backend", "b", "gpg", "gpg | age | passphrase")
-	insertCmd.Flags().BoolVarP(&multiline, "multiline", "m", false, "")
-	insertCmd.Flags().BoolVarP(&forceInsert, "force", "f", false, "")
-	insertCmd.Flags().BoolVarP(&echoInsert, "echo", "e", false, "")
-	rootCmd.AddCommand(insertCmd)
-}
-
 func getDataForEncryption(name string) ([]byte, error) {
-	fmt.Println("CALLED:")
 	var data []byte
 	var err error
 
 	if multiline {
-		// handle multiline
+		data, err = prompt.Multiline(name)
 	} else {
 		data, err = prompt.ReadPassword(name)
 	}
@@ -112,20 +98,11 @@ func getDataForEncryption(name string) ([]byte, error) {
 	return data, nil
 }
 
-// func buildPath(name, backend string) (string, encryptor.Type, error) {
-// 	t, err := encryptor.TypeFromString(backend)
-// 	if err != nil {
-// 		return "", -1, err
-// 	}
-
-// 	sepID := strings.LastIndexByte(name, os.PathSeparator)
-// 	dir := name[:sepID]
-// 	filename := name[sepID+1:]
-
-// 	dirWithRoot, err := config.Init(&dir, nil)
-// 	if err != nil {
-// 		return "", -1, err
-// 	}
-
-// 	return filepath.Join(dirWithRoot, filename+t.FileExt()), t, nil
-// }
+func init() {
+	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
+	insertCmd.Flags().StringVarP(&backend, "backend", "b", "gpg", "gpg | age | passphrase")
+	insertCmd.Flags().BoolVarP(&multiline, "multiline", "m", false, "")
+	insertCmd.Flags().BoolVarP(&forceInsert, "force", "f", false, "")
+	insertCmd.Flags().BoolVarP(&echoInsert, "echo", "e", false, "")
+	rootCmd.AddCommand(insertCmd)
+}

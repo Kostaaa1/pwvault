@@ -6,6 +6,7 @@ package cmd
 import (
 	"fmt"
 
+	"github.com/Kostaaa1/pass/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -21,6 +22,21 @@ var initCmd = &cobra.Command{
 	Short: "",
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Println("init called", args)
+
+		c := &config.Config{
+			DefaultEncryption: "",
+			Secrets: config.Secrets{
+				Symmetric:  config.Symmetric{},
+				Asymmetric: config.Asymmetric{},
+			},
+		}
+
+		if _, err := config.Init(nil, c); err != nil {
+			fmt.Println("failed to initialize the config: %w\nn", err)
+			return
+		}
+
+		fmt.Println("Password vault initialized")
 	},
 }
 

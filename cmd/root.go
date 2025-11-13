@@ -8,7 +8,7 @@ import (
 
 var (
 	appName = "Password Vault"
-	copy    bool
+	copy    = false
 )
 
 var rootCmd = &cobra.Command{
@@ -25,22 +25,6 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// func handleRead(name string) {
-// 	b, err := pwvault.Read(name)
-// 	if err != nil {
-// 		fmt.Println(err)
-// 		return
-// 	}
-// 	msg := string(b)
-// 	if copy {
-// 		if err := clipboard.Copy(msg); err != nil {
-// 			fmt.Printf("failed to copy to clipboard: %v\n", err)
-// 		}
-// 	} else {
-// 		fmt.Println(msg)
-// 	}
-// }
-
 func Execute() {
 	err := rootCmd.Execute()
 	if err != nil {
@@ -49,6 +33,7 @@ func Execute() {
 }
 
 func init() {
-	rootCmd.Flags().BoolVarP(&copy, "copy", "c", false, "copy to clipboard")
+	rootCmd.PersistentFlags().BoolVarP(&copy, "copy", "c", false, "copy to clipboard")
+	rootCmd.Flags().BoolP("import", "i", false, "Import passwords.")
 	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }
