@@ -14,7 +14,6 @@ import (
 var (
 	multiline   bool
 	forceInsert bool
-	echoInsert  bool
 	armor       bool
 	backend     string
 )
@@ -22,7 +21,7 @@ var (
 var insertCmd = &cobra.Command{
 	Use:   "insert",
 	Args:  cobra.MinimumNArgs(1),
-	Short: "Usage: pwvault insert [--echo,-e | --multiline,-m] [--force,-f] entry-name",
+	Short: "Usage: pwvault insert [--multiline,-m] [--force,-f] entry-name",
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
@@ -70,7 +69,12 @@ func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
 		return err
 	}
 
-	if err := e.Encrypt(path, data); err != nil {
+	params := encryptor.EncryptParams{
+		Armor: armor,
+		Force: forceInsert,
+	}
+
+	if err := e.Encrypt(path, data, params); err != nil {
 		return err
 	}
 
@@ -89,10 +93,9 @@ func collectData(name string) ([]byte, error) {
 }
 
 func init() {
-	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
 	insertCmd.Flags().StringVarP(&backend, "backend", "b", "gpg", "gpg | age | passphrase")
+	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
 	insertCmd.Flags().BoolVarP(&multiline, "multiline", "m", false, "")
 	insertCmd.Flags().BoolVarP(&forceInsert, "force", "f", false, "")
-	insertCmd.Flags().BoolVarP(&echoInsert, "echo", "e", false, "")
 	rootCmd.AddCommand(insertCmd)
 }

@@ -8,15 +8,23 @@ import (
 
 type gpg struct {
 	recipients []string
-	armor      bool
 }
 
 func newGPGEncryptor(recipients []string) Encryptor {
 	return &gpg{recipients: recipients}
 }
 
-func (r *gpg) Encrypt(dstPath string, msg []byte) error {
-	args := []string{"--encrypt", "--quiet", "--armor", "--output", dstPath}
+func (r *gpg) Encrypt(dstPath string, msg []byte, params EncryptParams) error {
+	args := []string{"--encrypt", "--quiet", "--output", dstPath}
+
+	if params.Armor {
+		args = append(args, "--armor")
+	}
+
+	if params.Force {
+		args = append(args, "--yes")
+	}
+
 	for _, recipient := range r.recipients {
 		args = append(args, "--recipient", recipient)
 	}

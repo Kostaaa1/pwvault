@@ -25,7 +25,7 @@ func generatePassword(length int) ([]byte, error) {
 
 var generateCmd = &cobra.Command{
 	Use:   "generate",
-	Short: "Usage: pwvault generate [--no-symbols, -n] [--clip,-c] [--force,-f] entry-name pass-length",
+	Short: "Usage: pwvault generate [--no-symbols, -n] [--copy,-c] [--force,-f] entry-name pass-length",
 	Args:  cobra.MinimumNArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]

@@ -54,8 +54,13 @@ func (e Type) FileExt() string {
 	return "." + e.String()
 }
 
+type EncryptParams struct {
+	Force bool
+	Armor bool
+}
+
 type Encryptor interface {
-	Encrypt(dstPath string, msg []byte) error
+	Encrypt(dstPath string, msg []byte, params EncryptParams) error
 	Decrypt(srcPath string) ([]byte, error)
 }
 
