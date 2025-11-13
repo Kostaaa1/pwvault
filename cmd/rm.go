@@ -18,7 +18,7 @@ var (
 
 var rmCmd = &cobra.Command{
 	Use:   "rm",
-	Short: "Usage: pwvault rm [--recursive,-r] [--force,-f] pass-name",
+	Short: "Usage: pwvault rm [--recursive,-r] [--force,-f] entry-name",
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
@@ -41,11 +41,8 @@ var rmCmd = &cobra.Command{
 		}
 
 		if !force {
-			question := fmt.Sprintf("Are you sure you would like to delete %s? [y/N] ", name)
-			if answer, err := prompt.Confirm(question); err != nil {
-				fmt.Println(err)
-				return
-			} else if !answer {
+			question := fmt.Sprintf("Are you sure you would like to delete %s?", name)
+			if answer := prompt.Confirm(question); !answer {
 				return
 			}
 		}
@@ -58,7 +55,7 @@ var rmCmd = &cobra.Command{
 				}
 				return
 			}
-			fmt.Printf("rm: '%s': is a directory", name)
+			fmt.Printf("rm: '%s': is a directory\n", name)
 			return
 		}
 

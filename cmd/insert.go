@@ -22,80 +22,70 @@ var (
 var insertCmd = &cobra.Command{
 	Use:   "insert",
 	Args:  cobra.MinimumNArgs(1),
-	Short: "Usage: pass insert [--echo,-e | --multiline,-m] [--force,-f] pass-name",
+	Short: "Usage: pwvault insert [--echo,-e | --multiline,-m] [--force,-f] entry-name",
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		t, err := encryptor.TypeFromString(backend)
+		encType, filePath, err := resolveEncryptorAndPath(name, backend)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		root, err := fs.RootPath()
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-		path := filepath.Join(root, name)
-		pathWithType := path + t.FileExt()
-
-		// if _, err := os.Stat(pathWithType); err == nil {
-		// 	q := fmt.Sprintf("Password already exists for '%s'. Overwrite it? [Y/n] ", name)
-		// 	answer, err := prompt.Confirm(q)
-		// 	if err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// 	if !answer {
-		// 		return
-		// 	}
-		// }
-
-		data, err := getDataForEncryption(name)
+		data, err := collectData(name)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		if err := os.MkdirAll(filepath.Dir(pathWithType), 0700); err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		e, err := encryptor.New(t)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		if err := e.Encrypt(pathWithType, data); err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		if err := os.Chmod(pathWithType, 0600); err != nil {
+		if err := saveEncrypted(encType, filePath, data); err != nil {
 			fmt.Println(err)
 			return
 		}
 	},
 }
 
-func getDataForEncryption(name string) ([]byte, error) {
-	var data []byte
-	var err error
-
-	if multiline {
-		data, err = prompt.Multiline(name)
-	} else {
-		data, err = prompt.ReadPassword(name)
-	}
-
+func resolveEncryptorAndPath(name, backend string) (encryptor.Type, string, error) {
+	encType, err := encryptor.TypeFromString(backend)
 	if err != nil {
-		return nil, err
+		return -1, "", err
 	}
 
-	return data, nil
+	root, err := fs.RootPath()
+	if err != nil {
+		return -1, "", err
+	}
+	filePath := filepath.Join(root, name)
+
+	return encType, filePath + encType.FileExt(), nil
+}
+
+func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+
+	e, err := encryptor.New(encType)
+	if err != nil {
+		return err
+	}
+
+	if err := e.Encrypt(path, data); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(path, 0600); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func collectData(name string) ([]byte, error) {
+	if multiline {
+		return prompt.Multiline(name)
+	}
+	return prompt.ReadPassword(name)
 }
 
 func init() {

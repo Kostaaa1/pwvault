@@ -1,40 +1,61 @@
-/*
-Copyright © 2025 NAME HERE <EMAIL ADDRESS>
-
-*/
 package cmd
 
 import (
 	"fmt"
+	"math/rand"
+	"strconv"
 
 	"github.com/spf13/cobra"
 )
 
-// generateCmd represents the generate command
+var (
+	noSymbols bool
+)
+
+const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890-=!@#$%^&*()_+{}[];':?/>.<,"
+
+func generatePassword(length int) ([]byte, error) {
+	pw := make([]byte, length)
+	for i := range length {
+		randInt := rand.Intn(len(charset))
+		pw[i] = charset[randInt]
+	}
+	return pw, nil
+}
+
 var generateCmd = &cobra.Command{
 	Use:   "generate",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Short: "Usage: pwvault generate [--no-symbols, -n] [--clip,-c] [--force,-f] entry-name pass-length",
+	Args:  cobra.MinimumNArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("generate called")
+		name := args[0]
+		length := args[1]
+
+		l, _ := strconv.Atoi(length)
+		if l == 0 {
+			l = 25
+		}
+
+		pw, err := generatePassword(l)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		t, path, err := resolveEncryptorAndPath(name, backend)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		if err := saveEncrypted(t, path, pw); err != nil {
+			fmt.Println(err)
+			return
+		}
 	},
 }
 
 func init() {
+	generateCmd.Flags().BoolVarP(&noSymbols, "no-symbols", "n", false, "")
 	rootCmd.AddCommand(generateCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// generateCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// generateCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }
