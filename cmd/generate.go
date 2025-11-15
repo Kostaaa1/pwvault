@@ -5,6 +5,8 @@ import (
 	"math/rand"
 	"strconv"
 
+	"github.com/Kostaaa1/pass/internal/encryptor"
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -55,7 +57,17 @@ var generateCmd = &cobra.Command{
 			return
 		}
 
-		if err := saveEncrypted(t, path, pw); err != nil {
+		params := pwvault.InsertParams{
+			Path: path,
+			Type: t,
+			Msg:  pw,
+			Opts: encryptor.EncryptOpts{
+				Force: force,
+				Armor: armor,
+			},
+		}
+
+		if err := pwvault.Insert(params); err != nil {
 			fmt.Println(err)
 			return
 		}

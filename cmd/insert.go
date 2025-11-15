@@ -2,12 +2,12 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/Kostaaa1/pass/internal/encryptor"
 	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/prompt"
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -25,7 +25,7 @@ var insertCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		encType, filePath, err := resolveEncryptorAndPath(name, backend)
+		t, filePath, err := resolveEncryptorAndPath(name, backend)
 		if err != nil {
 			fmt.Println(err)
 			return
@@ -37,7 +37,17 @@ var insertCmd = &cobra.Command{
 			return
 		}
 
-		if err := saveEncrypted(encType, filePath, data); err != nil {
+		params := pwvault.InsertParams{
+			Type: t,
+			Path: filePath,
+			Msg:  data,
+			Opts: encryptor.EncryptOpts{
+				Force: force,
+				Armor: armor,
+			},
+		}
+
+		if err := pwvault.Insert(params); err != nil {
 			fmt.Println(err)
 			return
 		}
@@ -59,32 +69,31 @@ func resolveEncryptorAndPath(name, backend string) (encryptor.Type, string, erro
 	return encType, filePath + encType.FileExt(), nil
 }
 
-func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := fs.Mkdir(dir); err != nil {
-		return err
-	}
+// func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
+// 	if err := fs.Mkdir(filepath.Dir(path)); err != nil {
+// 		return err
+// 	}
 
-	e, err := encryptor.New(encType)
-	if err != nil {
-		return err
-	}
+// 	e, err := encryptor.New(encType)
+// 	if err != nil {
+// 		return err
+// 	}
 
-	params := encryptor.EncryptParams{
-		Armor: armor,
-		Force: forceInsert,
-	}
+// 	params := encryptor.EncryptOpts{
+// 		Armor: armor,
+// 		Force: forceInsert,
+// 	}
 
-	if err := e.Encrypt(path, data, params); err != nil {
-		return err
-	}
+// 	if err := e.Encrypt(path, data, params); err != nil {
+// 		return err
+// 	}
 
-	if err := os.Chmod(path, 0600); err != nil {
-		return err
-	}
+// 	if err := os.Chmod(path, 0600); err != nil {
+// 		return err
+// 	}
 
-	return nil
-}
+// 	return nil
+// }
 
 func collectData(name string) ([]byte, error) {
 	if multiline {

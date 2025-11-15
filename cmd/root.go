@@ -3,12 +3,15 @@ package cmd
 import (
 	"os"
 
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
 var (
-	appName = "Password Vault"
-	copy    = false
+	appName         = "Password Vault"
+	copy            = false
+	entriesToImport = []string{}
+	entriesToExport = []string{}
 )
 
 var rootCmd = &cobra.Command{
@@ -17,10 +20,21 @@ var rootCmd = &cobra.Command{
 	Long:  ``,
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
+		if len(entriesToImport) > 0 {
+
+			pwvault.ImportEntries(entriesToImport[0])
+			return
+		}
+
+		if len(entriesToExport) > 0 {
+			return
+		}
+
 		if len(args) == 0 {
 			lsCmd.Run(cmd, args)
 			return
 		}
+
 		showCmd.Run(cmd, args)
 	},
 }
@@ -34,6 +48,7 @@ func Execute() {
 
 func init() {
 	rootCmd.PersistentFlags().BoolVarP(&copy, "copy", "c", false, "copy to clipboard")
-	rootCmd.Flags().BoolP("import", "i", false, "Import passwords.")
-	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	// rootCmd.Flags().StringArrayVarP(&output, "import", "i", entriesToImport, "Import passwords from csv|json|yaml")
+	rootCmd.Flags().StringArrayVarP(&entriesToImport, "import", "i", entriesToImport, "Import passwords from csv|json|yaml")
+	rootCmd.Flags().StringArrayVarP(&entriesToExport, "export", "e", entriesToExport, "Export passwords to csv|json|yaml")
 }

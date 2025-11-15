@@ -9,7 +9,7 @@ func newAgeEncryptor(recipients []string) Encryptor {
 	return &Age{recipients: recipients}
 }
 
-func (r *Age) Encrypt(dstPath string, msg []byte, params EncryptParams) error {
+func (r *Age) Encrypt(dstPath string, msg []byte, params EncryptOpts) error {
 	return nil
 }
 

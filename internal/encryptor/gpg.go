@@ -14,7 +14,7 @@ func newGPGEncryptor(recipients []string) Encryptor {
 	return &gpg{recipients: recipients}
 }
 
-func (r *gpg) Encrypt(dstPath string, msg []byte, params EncryptParams) error {
+func (r *gpg) Encrypt(dstPath string, msg []byte, params EncryptOpts) error {
 	args := []string{"--encrypt", "--quiet", "--output", dstPath}
 
 	if params.Armor {
