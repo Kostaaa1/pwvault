@@ -1,4 +1,4 @@
-package encryptor
+package crypto
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ type gpg struct {
 	recipients []string
 }
 
-func newGPGEncryptor(recipients []string) Encryptor {
+func NewGPG(recipients []string) crypto {
 	return &gpg{recipients: recipients}
 }
 

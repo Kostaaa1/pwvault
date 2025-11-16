@@ -9,8 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/Kostaaa1/pass/internal/clipboard"
-	"github.com/Kostaaa1/pass/internal/encryptor"
-	"github.com/Kostaaa1/pass/internal/fs"
+	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/pkg/tree"
 	"github.com/spf13/cobra"
 )
@@ -21,34 +20,29 @@ var showCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		root, err := fs.RootPath()
+		data, err := prepareVault(nil)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
-		fullPath := filepath.Join(root, name)
 
-		info, err := os.Stat(fullPath)
+		path := filepath.Join(data.root, name)
+
+		info, err := os.Stat(path)
 		if err == nil && info.IsDir() {
-			(tree.Tree{}).Print(fullPath, info.Name())
+			(tree.Tree{}).Print(path, info.Name())
 			return
 		}
 
-		t, err := discoverEncryptionType(fullPath, name)
+		t, err := discoverEncryptionType(path, name)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		fullPath = fullPath + t.FileExt()
+		e := crypto.New(t, data.config.Recipients)
 
-		e, err := encryptor.New(t)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		data, err := e.Decrypt(fullPath)
+		msg, err := e.Decrypt(path + t.FileExt())
 		if err != nil {
 			fmt.Println(err)
 			return
@@ -56,9 +50,9 @@ var showCmd = &cobra.Command{
 
 		if copy {
 			fmt.Printf("Copied %s to clipboard: Clearing in %s seconds.\n", name, clipboard.Expire.String())
-			clipboard.Copy(string(data))
+			clipboard.Copy(string(msg))
 		} else {
-			fmt.Println(string(data))
+			fmt.Println(string(msg))
 		}
 	},
 }

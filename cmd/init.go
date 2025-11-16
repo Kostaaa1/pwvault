@@ -21,7 +21,7 @@ var initCmd = &cobra.Command{
 
 		c := &config.Config{
 			DefaultEncryption: "",
-			Secrets: config.Secrets{
+			Recipients: config.Recipients{
 				Symmetric:  config.Symmetric{},
 				Asymmetric: config.Asymmetric{},
 			},

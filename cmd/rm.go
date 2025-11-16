@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Kostaaa1/pass/internal/encryptor"
+	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/spf13/cobra"
@@ -23,12 +23,13 @@ var rmCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		root, err := fs.RootPath()
+		data, err := prepareVault(nil)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
-		path := filepath.Join(root, name)
+
+		path := filepath.Join(data.root, name)
 
 		info, err := os.Stat(path)
 		if err != nil && os.IsNotExist(err) {
@@ -59,27 +60,28 @@ var rmCmd = &cobra.Command{
 			return
 		}
 
-		if err := fs.RemoveWithEmptyEntries(root, path); err != nil {
+		if err := fs.RemoveWithEmptyEntries(data.root, path); err != nil {
 			fmt.Println(err)
 			return
 		}
 	},
 }
 
-func discoverEncryptionType(fullPath, name string) (encryptor.Type, error) {
-	types := encryptor.ValidateFileType(fullPath)
+func discoverEncryptionType(fullPath, name string) (crypto.Provider, error) {
+	types := crypto.ValidateEncProvider(fullPath)
 
 	if len(types) == 0 {
 		return -1, fmt.Errorf("error: %s is not in the password vault", name)
 	}
 
-	t := types[0]
+	enc := types[0]
+
 	if len(types) > 1 {
 		fmt.Println("prompting user to choose the type between: ", types)
 		panic("TODO: multiple encryption types detected for this name. NOT IMPLEMENTED")
 	}
 
-	return t, nil
+	return enc, nil
 }
 
 func init() {

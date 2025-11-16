@@ -3,9 +3,10 @@ package cmd
 import (
 	"fmt"
 	"math/rand"
+	"path/filepath"
 	"strconv"
 
-	"github.com/Kostaaa1/pass/internal/encryptor"
+	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
@@ -51,23 +52,24 @@ var generateCmd = &cobra.Command{
 			return
 		}
 
-		t, path, err := resolveEncryptorAndPath(name, backend)
+		data, err := prepareVault(nil)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
 		params := pwvault.InsertParams{
-			Path: path,
-			Type: t,
-			Msg:  pw,
-			Opts: encryptor.EncryptOpts{
+			Path:     filepath.Join(data.root, name+data.enc.FileExt()),
+			Provider: data.enc,
+			Msg:      pw,
+			Opts: crypto.EncryptOpts{
 				Force: force,
 				Armor: armor,
 			},
 		}
 
-		if err := pwvault.Insert(params); err != nil {
+		v := pwvault.New(data.config)
+		if err := v.Insert(params); err != nil {
 			fmt.Println(err)
 			return
 		}

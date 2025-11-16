@@ -1,11 +1,12 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 
-	"github.com/Kostaaa1/pass/internal/encryptor"
-	"github.com/Kostaaa1/pass/internal/fs"
+	"github.com/Kostaaa1/pass/internal/config"
+	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
@@ -15,8 +16,41 @@ var (
 	multiline   bool
 	forceInsert bool
 	armor       bool
-	backend     string
+	provider    string
 )
+
+type vaultContext struct {
+	root   string
+	config *config.Config
+	enc    crypto.Provider
+}
+
+func prepareVault(providerFlag *string) (*vaultContext, error) {
+	root, conf := config.Read()
+
+	var encType crypto.Provider
+	var err error
+
+	if providerFlag != nil && *providerFlag != "" {
+		encType, err = crypto.ProviderFromString(*providerFlag)
+	} else {
+		encType, err = crypto.ProviderFromString(conf.DefaultEncryption)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if encType == -1 {
+		return nil, errors.New("failed to get the encryption type")
+	}
+
+	return &vaultContext{
+		root:   root,
+		config: conf,
+		enc:    encType,
+	}, nil
+}
 
 var insertCmd = &cobra.Command{
 	Use:   "insert",
@@ -25,75 +59,36 @@ var insertCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 
-		t, filePath, err := resolveEncryptorAndPath(name, backend)
+		data, err := prepareVault(&provider)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		data, err := collectData(name)
+		msg, err := collectData(name)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
 		params := pwvault.InsertParams{
-			Type: t,
-			Path: filePath,
-			Msg:  data,
-			Opts: encryptor.EncryptOpts{
+			Provider: data.enc,
+			Path:     filepath.Join(data.root, name+data.enc.FileExt()),
+			Msg:      msg,
+			Opts: crypto.EncryptOpts{
 				Force: force,
 				Armor: armor,
 			},
 		}
 
-		if err := pwvault.Insert(params); err != nil {
+		v := pwvault.New(data.config)
+
+		if err := v.Insert(params); err != nil {
 			fmt.Println(err)
 			return
 		}
 	},
 }
-
-func resolveEncryptorAndPath(name, backend string) (encryptor.Type, string, error) {
-	encType, err := encryptor.TypeFromString(backend)
-	if err != nil {
-		return -1, "", err
-	}
-
-	root, err := fs.RootPath()
-	if err != nil {
-		return -1, "", err
-	}
-	filePath := filepath.Join(root, name)
-
-	return encType, filePath + encType.FileExt(), nil
-}
-
-// func saveEncrypted(encType encryptor.Type, path string, data []byte) error {
-// 	if err := fs.Mkdir(filepath.Dir(path)); err != nil {
-// 		return err
-// 	}
-
-// 	e, err := encryptor.New(encType)
-// 	if err != nil {
-// 		return err
-// 	}
-
-// 	params := encryptor.EncryptOpts{
-// 		Armor: armor,
-// 		Force: forceInsert,
-// 	}
-
-// 	if err := e.Encrypt(path, data, params); err != nil {
-// 		return err
-// 	}
-
-// 	if err := os.Chmod(path, 0600); err != nil {
-// 		return err
-// 	}
-
-// 	return nil
-// }
 
 func collectData(name string) ([]byte, error) {
 	if multiline {
@@ -103,7 +98,7 @@ func collectData(name string) ([]byte, error) {
 }
 
 func init() {
-	insertCmd.Flags().StringVarP(&backend, "backend", "b", "gpg", "gpg | age | passphrase")
+	insertCmd.Flags().StringVarP(&provider, "provider", "p", "gpg", "gpg | age | passphrase")
 	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
 	insertCmd.Flags().BoolVarP(&multiline, "multiline", "m", false, "")
 	insertCmd.Flags().BoolVarP(&forceInsert, "force", "f", false, "")

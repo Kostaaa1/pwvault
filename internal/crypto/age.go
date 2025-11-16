@@ -1,11 +1,11 @@
-package encryptor
+package crypto
 
 type Age struct {
 	recipients []string
 	armor      bool
 }
 
-func newAgeEncryptor(recipients []string) Encryptor {
+func newAgecrypto(recipients []string) crypto {
 	return &Age{recipients: recipients}
 }
 

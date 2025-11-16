@@ -19,39 +19,38 @@ type Asymmetric struct {
 	Age []string `json:"age,omitempty"`
 }
 
-type Secrets struct {
+type Recipients struct {
 	Symmetric
 	Asymmetric
 }
 
 type Config struct {
 	DefaultEncryption string `json:"default_encryption"`
-	Secrets
+	Recipients
 }
 
 var (
 	defaultFileName = ".config.json"
 )
 
-func Read() *Config {
+// it persists root path and reads the config file
+func Read() (string, *Config) {
 	root, err := fs.PersistRootPath()
 	if err != nil {
 		panic(err)
 	}
 
-	p := filepath.Join(root, defaultFileName)
-
-	b, err := os.ReadFile(p)
+	b, err := os.ReadFile(filepath.Join(root, defaultFileName))
 	if err != nil {
 		panic(err)
 	}
 
-	var c *Config
-	if err := json.Unmarshal(b, &c); err != nil {
+	var conf *Config
+	if err := json.Unmarshal(b, &conf); err != nil {
 		panic(err)
 	}
 
-	return c
+	return root, conf
 }
 
 func write(name string, c *Config) error {
