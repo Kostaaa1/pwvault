@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"fmt"
+	"path/filepath"
 
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -15,28 +17,29 @@ var (
 var importCmd = &cobra.Command{
 	Use:   "import",
 	Short: "Import passwords from CSV | JSON | YAML files",
-	Args:  cobra.MaximumNArgs(2),
+	Args:  cobra.MatchAll(cobra.MinimumNArgs(1), cobra.MaximumNArgs(2)),
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("import called", args)
+		srcPath := args[0]
+
+		entryName := ""
+		if len(args) > 1 {
+			entryName = args[1]
+		}
+
+		vaultCtx, err := prepareVault(nil)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		dstPath := filepath.Join(vaultCtx.root, entryName)
+
+		v := pwvault.New(vaultCtx.config)
+		if err := v.Import(srcPath, dstPath, vaultCtx.provider); err != nil {
+			fmt.Println(err)
+		}
 	},
 }
-
-// data, err := prepareVault(nil)
-// if err != nil {
-// 	fmt.Println(err)
-// 	return
-// }
-// v := pwvault.New(data.config)
-
-// if len(entriesToImport) > 0 {
-// 	if err := v.ImportEntries(entriesToImport[0], data.root, data.enc); err != nil {
-// 		fmt.Println(err)
-// 	}
-// 	return
-// }
-// if len(entriesToExport) > 0 {
-// 	return
-// }
 
 func init() {
 	importCmd.Flags().StringVarP(&importPath, "import", "i", "", "")

@@ -59,8 +59,8 @@ var generateCmd = &cobra.Command{
 		}
 
 		params := pwvault.InsertParams{
-			Path:     filepath.Join(data.root, name+data.enc.FileExt()),
-			Provider: data.enc,
+			Path:     filepath.Join(data.root, name+data.provider.FileExt()),
+			Provider: data.provider,
 			Msg:      pw,
 			Opts: crypto.EncryptOpts{
 				Force: force,

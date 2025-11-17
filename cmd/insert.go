@@ -20,9 +20,9 @@ var (
 )
 
 type vaultContext struct {
-	root   string
-	config *config.Config
-	enc    crypto.Provider
+	root     string
+	config   *config.Config
+	provider crypto.Provider
 }
 
 func prepareVault(providerFlag *string) (*vaultContext, error) {
@@ -31,6 +31,7 @@ func prepareVault(providerFlag *string) (*vaultContext, error) {
 	var encType crypto.Provider
 	var err error
 
+	// TODO: bad api
 	if providerFlag != nil && *providerFlag != "" {
 		encType, err = crypto.ProviderFromString(*providerFlag)
 	} else {
@@ -46,9 +47,9 @@ func prepareVault(providerFlag *string) (*vaultContext, error) {
 	}
 
 	return &vaultContext{
-		root:   root,
-		config: conf,
-		enc:    encType,
+		root:     root,
+		config:   conf,
+		provider: encType,
 	}, nil
 }
 
@@ -72,8 +73,8 @@ var insertCmd = &cobra.Command{
 		}
 
 		params := pwvault.InsertParams{
-			Provider: data.enc,
-			Path:     filepath.Join(data.root, name+data.enc.FileExt()),
+			Provider: data.provider,
+			Path:     filepath.Join(data.root, name+data.provider.FileExt()),
 			Msg:      msg,
 			Opts: crypto.EncryptOpts{
 				Force: force,
