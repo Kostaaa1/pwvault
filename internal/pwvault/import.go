@@ -2,10 +2,8 @@ package pwvault
 
 import (
 	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +34,7 @@ func (v *Vault) Import(srcPath, dstPath string, t crypto.Provider) error {
 func (v *Vault) importFromCSV(f *os.File, dstPath string, provider crypto.Provider) error {
 	r := csv.NewReader(f)
 
-	columns, err := r.Read()
+	headers, err := r.Read()
 	if err != nil {
 		return err
 	}
@@ -56,17 +54,12 @@ func (v *Vault) importFromCSV(f *os.File, dstPath string, provider crypto.Provid
 			if value == "" {
 				continue
 			}
-			data += fmt.Sprintf("%s: %s\n", columns[i], value)
+			data += fmt.Sprintf("%s: %s\n", headers[i], value)
 		}
 
-		service, username, err := extractUserAndServiceName(rec)
-		if err != nil {
-			return err
-		}
-
-		entryPath := filepath.Join(dstPath, service, username+provider.FileExt())
-		fmt.Println(entryPath)
-		fmt.Println(data)
+		// entryPath := filepath.Join(dstPath, service, username+provider.FileExt())
+		// fmt.Println(entryPath)
+		// fmt.Println(data)
 
 		// if err := v.Insert(InsertParams{
 		// 	Path:     entryPath,
@@ -79,23 +72,38 @@ func (v *Vault) importFromCSV(f *os.File, dstPath string, provider crypto.Provid
 	}
 }
 
-func extractUserAndServiceName(values []string) (service string, user string, err error) {
-	for _, value := range values {
-		if strings.HasPrefix(value, "http") {
-			url, _ := url.Parse(value)
-			parts := strings.Split(url.Host, ".")
-			if len(parts) > 1 {
-				service = parts[len(parts)-2]
+func detectColumns(headers, values []string) {
+	if len(headers) != len(values) {
+		return
+	}
+
+	normalize := func(header string) string {
+		header = strings.ToLower(header)
+		parts := strings.Split(header, "_")
+		return strings.Join(parts, "")
+	}
+
+	matches := map[string][]string{
+		"name":     {"name", "title"},
+		"url":      {"url", "website", "uri"},
+		"username": {"name", "loginusername", "username", "user"},
+		"password": {"password", "loginpassword", "pw", "pass"},
+		"note":     {"note", "extra"},
+	}
+
+	for _, header := range headers {
+		header = normalize(header)
+
+		for key, values := range matches {
+			if key == header {
+				// found
+			}
+
+			for _, value := range values {
+				if value == header || strings.HasPrefix(value, header) {
+					// found
+				}
 			}
 		}
-		if strings.Contains(value, "@") {
-			user = value
-		}
 	}
-
-	if user == "" && service == "" {
-		return "", "", errors.New("entry name not found from values")
-	}
-
-	return service, user, nil
 }
