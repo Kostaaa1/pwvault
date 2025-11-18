@@ -8,9 +8,17 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/Kostaaa1/pass/internal/crypto"
+)
+
+var (
+	normalizeRegex            = regexp.MustCompile(`[^a-z0-9]+`)
+	ErrUsernameHeaderNotFound = errors.New("username CSV header not found")
+	ErrNameHeaderNotFound     = errors.New("neither name nor url CSV header found")
+	ErrEmptyUsername          = errors.New("username value is empty")
 )
 
 func (v *Vault) Import(srcPath, dstPath string, p crypto.Provider) error {
@@ -25,20 +33,17 @@ func (v *Vault) Import(srcPath, dstPath string, p crypto.Provider) error {
 	switch ext {
 	case ".csv":
 		return importFromCSV(f, dstPath, p.FileExt(), func(entryPath, data string) {
-			fmt.Println(entryPath, data)
-
 			// TODO: PREVENT SILENT OVERRWRITES ON COLLISION.
 			// If force flag is provdied then overwrite
 			// Otherwise, print to stdout message which imports failed
-
-			// if err := v.Insert(InsertParams{
-			// 	Path:     entryPath,
-			// 	Provider: p,
-			// 	Msg:      []byte(data),
-			// 	Opts:     crypto.EncryptOpts{},
-			// }); err != nil {
-			// 	fmt.Println(err)
-			// }
+			if err := v.Insert(InsertParams{
+				Path:     entryPath,
+				Provider: p,
+				Msg:      []byte(data),
+				Opts:     crypto.EncryptOpts{},
+			}); err != nil {
+				fmt.Println(err)
+			}
 		})
 	}
 
@@ -58,7 +63,10 @@ func importFromCSV(
 		return err
 	}
 
-	columnIDs := filterRequiredHeaderID(headers)
+	headerIDs, err := filterRequiredHeaderID(headers)
+	if err != nil {
+		return err
+	}
 
 	for {
 		row, err := r.Read()
@@ -73,109 +81,120 @@ func importFromCSV(
 			continue
 		}
 
-		entryPath, err := buildEntryPath(dstPath, columnIDs)
+		entryPath, err := buildEntryPath(dstPath, ext, row, headerIDs)
 		if err != nil {
 			return err
 		}
 
-		var data string
+		var data strings.Builder
 		for id, value := range row {
 			if value == "" {
 				continue
 			}
-			data += fmt.Sprintf("%s: %s\n", headers[id], value)
+			data.WriteString(fmt.Sprintf("%s: %s\n", headers[id], value))
 		}
 
 		if fn != nil {
-			fn(entryPath, data)
+			fn(entryPath, data.String())
 		}
 	}
 }
 
-func buildEntryPath(dstPath string, row []string, columnIds map[string]int) (string, error) {
-	usernameID, ok := columnIds["username"]
-	if !ok {
-	}
-	nameID, ok := columnIds["name"]
-	if !ok {
-	}
-	urlID, ok := columnIds["url"]
-	if !ok {
+func extractHostname(raw string) string {
+	raw = strings.TrimSpace(raw)
+	raw = strings.ToLower(raw)
+
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
 	}
 
-	username := row[usernameID]
-
-	dirName, err := extractEntryName(row[nameID], row[urlID])
+	u, err := url.Parse(raw)
 	if err != nil {
-		return "", err
+		return ""
 	}
 
-	return filepath.Join(dstPath, dirName, username+ext), nil
+	host := u.Hostname()
+
+	parts := strings.Split(host, ".")
+	if len(parts) >= 2 {
+		return parts[len(parts)-2]
+	}
+
+	return host
 }
 
-func extractEntryName(name, u string) (string, error) {
-	if name == "" && u == "" {
-		return "", errors.New("failed to extract dir name")
+func buildEntryPath(dstPath, ext string, row []string, headerIds map[string]int) (string, error) {
+	username := row[headerIds["username"]]
+	if username == "" {
+		return "", ErrEmptyUsername
 	}
 
-	extract := func(s string) string {
-		parts := strings.Split(s, ".")
-		if len(parts) == 0 {
-			return ""
-		}
-		if len(parts) > 2 {
-			return parts[1]
-		}
-		return parts[0]
+	rowName := row[headerIds["name"]]
+	rowUrl := row[headerIds["url"]]
+
+	var dirname string
+	if rowName != "" {
+		dirname = extractHostname(rowName)
 	}
 
-	var dirName string
-	if name != "" {
-		dirName = extract(name)
-	}
-
-	if u != "" && dirName == "" {
-		url, err := url.Parse(u)
+	if rowUrl != "" && dirname == "" {
+		u, err := url.Parse(rowUrl)
 		if err != nil {
-			return "", fmt.Errorf("failed to parse the URL for %s", u)
+			return "", err
 		}
-		dirName = extract(url.Host)
+		dirname = extractHostname(u.Hostname())
 	}
 
-	return dirName, nil
+	if dirname == "" {
+		dirname = "unknown"
+	}
+
+	return filepath.Join(dstPath, dirname, username+ext), nil
 }
 
-func normalizeHeader(h string) string {
-	h = strings.ToLower(strings.TrimSpace(h))
-	parts := strings.Split(h, "_")
-	return strings.Join(parts, "")
+func normalizeCSVHeader(h string) string {
+	h = strings.TrimSpace(h)
+	h = strings.TrimPrefix(h, "\uFEFF")
+	h = strings.ToLower(h)
+	return normalizeRegex.ReplaceAllString(h, "")
 }
 
 // Find header indexes from arbitrary csv that are required to be used for building up the path that will hold the arbritrary data from csv.
 // TODO: This could probably be impproved by just fuzzy matching the headers to find the indexes!
-func filterRequiredHeaderID(headers []string) map[string]int {
+func filterRequiredHeaderID(headers []string) (map[string]int, error) {
 	matchHeaders := map[string][]string{
 		"name":     {"name", "title"},
 		"url":      {"url", "website", "uri", "loginuri"},
-		"username": {"name", "loginusername", "username", "user"},
+		"username": {"username", "user", "loginusername"},
 		// "password": {"password", "loginpassword", "pw", "pass"},
 		// "note":     {"note", "extra"},
 	}
 
-	required := make(map[string]int)
+	headerIDs := make(map[string]int)
 
 	for key, matches := range matchHeaders {
-	outer:
+	Outer:
 		for _, match := range matches {
 			for i, h := range headers {
-				normalized := normalizeHeader(h)
-				if match == normalized || strings.HasPrefix(normalized, match) {
-					required[key] = i
-					continue outer
+				normalized := normalizeCSVHeader(h)
+				if match == normalized || strings.Contains(normalized, match) {
+					headerIDs[key] = i
+					continue Outer
 				}
 			}
 		}
 	}
 
-	return required
+	_, ok := headerIDs["username"]
+	if !ok {
+		return nil, ErrUsernameHeaderNotFound
+	}
+
+	_, nameOK := headerIDs["name"]
+	_, urlOK := headerIDs["url"]
+	if !nameOK && !urlOK {
+		return nil, ErrNameHeaderNotFound
+	}
+
+	return headerIDs, nil
 }
