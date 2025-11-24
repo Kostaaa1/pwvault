@@ -6,15 +6,15 @@ import (
 	"os/exec"
 )
 
-type gpg struct {
-	recipients []string
-}
+type gpg struct{}
 
-func NewGPG(recipients []string) crypto {
-	return &gpg{recipients: recipients}
-}
+// recipients []string
 
-func (r *gpg) Encrypt(dstPath string, msg []byte, params EncryptOpts) error {
+// func NewGPG(recipients []string) crypto {
+// 	return &gpg{recipients: recipients}
+// }
+
+func (r *gpg) Encrypt(dstPath string, recipients []string, payload []byte, params EncryptOpts) error {
 	args := []string{"--encrypt", "--quiet", "--output", dstPath}
 
 	if params.Armor {
@@ -25,12 +25,12 @@ func (r *gpg) Encrypt(dstPath string, msg []byte, params EncryptOpts) error {
 		args = append(args, "--yes")
 	}
 
-	for _, recipient := range r.recipients {
-		args = append(args, "--recipient", recipient)
+	for _, rec := range recipients {
+		args = append(args, "--recipient", rec)
 	}
 
 	cmd := exec.Command("gpg", args...)
-	cmd.Stdin = bytes.NewReader(msg)
+	cmd.Stdin = bytes.NewReader(payload)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
 

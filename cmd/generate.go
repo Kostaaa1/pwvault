@@ -3,11 +3,7 @@ package cmd
 import (
 	"fmt"
 	"math/rand"
-	"path/filepath"
-	"strconv"
 
-	"github.com/Kostaaa1/pass/internal/crypto"
-	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -38,44 +34,46 @@ var generateCmd = &cobra.Command{
 	Short: "Usage: pwvault generate [--no-symbols, -n] [--copy,-c] [--force,-f] entry-name pass-length",
 	Args:  cobra.MinimumNArgs(2),
 	Run: func(cmd *cobra.Command, args []string) {
-		name := args[0]
-		length := args[1]
+		fmt.Println("called generate", args)
 
-		l, _ := strconv.Atoi(length)
-		if l == 0 {
-			l = 25
-		}
+		// name := args[0]
+		// length := args[1]
 
-		pw, err := generatePassword(l)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
+		// l, _ := strconv.Atoi(length)
+		// if l == 0 {
+		// 	l = 25
+		// }
 
-		data, err := prepareVault(nil)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
+		// pw, err := generatePassword(l)
+		// if err != nil {
+		// 	fmt.Println(err)
+		// 	return
+		// }
 
-		params := pwvault.InsertParams{
-			Path:     filepath.Join(data.root, name+data.provider.FileExt()),
-			Provider: data.provider,
-			Msg:      pw,
-			Opts: crypto.EncryptOpts{
-				Force: force,
-				Armor: armor,
-			},
-		}
+		// data, err := prepareVault(nil)
+		// if err != nil {
+		// 	fmt.Println(err)
+		// 	return
+		// }
 
-		v := pwvault.New(data.config)
-		if err := v.Insert(params); err != nil {
-			fmt.Println(err)
-			return
-		}
+		// params := pwvault.InsertParams{
+		// 	Path:     filepath.Join(data.root, name+data.provider.FileExt()),
+		// 	Provider: data.provider,
+		// 	Msg:      pw,
+		// 	Opts: crypto.EncryptOpts{
+		// 		Force: force,
+		// 		Armor: armor,
+		// 	},
+		// }
 
-		fmt.Printf("%sThe generated password for %s%s%s is:\n", bold, underline, name, reset)
-		fmt.Printf("%s%s%s%s\n", bold, yellow, pw, reset)
+		// v := pwvault.New(data.config)
+		// if err := v.Insert(params); err != nil {
+		// 	fmt.Println(err)
+		// 	return
+		// }
+
+		// fmt.Printf("%sThe generated password for %s%s%s is:\n", bold, underline, name, reset)
+		// fmt.Printf("%s%s%s%s\n", bold, yellow, pw, reset)
 	},
 }
 

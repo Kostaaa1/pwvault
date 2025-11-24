@@ -1,33 +1,28 @@
 package pwvault
 
-import (
-	"os"
-	"path/filepath"
+// type InsertParams struct {
+// 	Provider crypto.Provider
+// 	Path     string
+// 	Msg      []byte
+// 	Opts     crypto.EncryptOpts
+// }
 
-	"github.com/Kostaaa1/pass/internal/crypto"
-	"github.com/Kostaaa1/pass/internal/fs"
-)
+func (v *Vault) Insert(name string) error {
+	// PREP:
+	// check if config exists for this name
 
-type InsertParams struct {
-	Provider crypto.Provider
-	Path     string
-	Msg      []byte
-	Opts     crypto.EncryptOpts
-}
+	// if err := fs.Mkdir(filepath.Dir(params.Path)); err != nil {
+	// 	return err
+	// }
 
-func (v *Vault) Insert(params InsertParams) error {
-	if err := fs.Mkdir(filepath.Dir(params.Path)); err != nil {
-		return err
-	}
+	// e := crypto.New(params.Provider)
+	// if err := e.Encrypt(params.Path, params.Msg, params.Opts); err != nil {
+	// 	return err
+	// }
 
-	e := crypto.New(params.Provider, v.config.Recipients)
-	if err := e.Encrypt(params.Path, params.Msg, params.Opts); err != nil {
-		return err
-	}
-
-	if err := os.Chmod(params.Path, 0600); err != nil {
-		return err
-	}
+	// if err := os.Chmod(params.Path, 0600); err != nil {
+	// 	return err
+	// }
 
 	return nil
 }

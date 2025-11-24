@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -21,31 +20,31 @@ var (
 	ErrEmptyUsername          = errors.New("username value is empty")
 )
 
-func (v *Vault) Import(srcPath, dstPath string, p crypto.Provider) error {
-	f, err := os.Open(srcPath)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
+func (v *Vault) Import(srcPath, dstPath string, p crypto.Wrapper) error {
+	// f, err := os.Open(srcPath)
+	// if err != nil {
+	// 	return err
+	// }
+	// defer f.Close()
 
-	ext := filepath.Ext(srcPath)
+	// ext := filepath.Ext(srcPath)
 
-	switch ext {
-	case ".csv":
-		return importFromCSV(f, dstPath, p.FileExt(), func(entryPath, data string) {
-			// TODO: PREVENT SILENT OVERRWRITES ON COLLISION.
-			// If force flag is provdied then overwrite
-			// Otherwise, print to stdout message which imports failed
-			if err := v.Insert(InsertParams{
-				Path:     entryPath,
-				Provider: p,
-				Msg:      []byte(data),
-				Opts:     crypto.EncryptOpts{},
-			}); err != nil {
-				fmt.Println(err)
-			}
-		})
-	}
+	// switch ext {
+	// case ".csv":
+	// 	return importFromCSV(f, dstPath, p.FileExt(), func(entryPath, data string) {
+	// 		// TODO: PREVENT SILENT OVERRWRITES ON COLLISION.
+	// 		// If force flag is provdied then overwrite
+	// 		// Otherwise, print to stdout message which imports failed
+	// 		if err := v.Insert(InsertParams{
+	// 			Path:     entryPath,
+	// 			Provider: p,
+	// 			Msg:      []byte(data),
+	// 			Opts:     crypto.EncryptOpts{},
+	// 		}); err != nil {
+	// 			fmt.Println(err)
+	// 		}
+	// 	})
+	// }
 
 	return fmt.Errorf("this format is not supported for imports: %s", srcPath)
 }

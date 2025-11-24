@@ -21,7 +21,7 @@ func readPassword(question string) []byte {
 func ReadPassword(name string) ([]byte, error) {
 	pw := readPassword(fmt.Sprintf("Enter password for %s: ", name))
 	pw2 := readPassword(fmt.Sprintf("Retype password for %s: ", name))
-	if string(pw) != string(pw2) {
+	if !bytes.Equal(pw, pw2) {
 		return nil, errors.New("error: the entered passwords do not match")
 	}
 	return pw, nil

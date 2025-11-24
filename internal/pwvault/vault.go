@@ -1,11 +1,13 @@
 package pwvault
 
-import "github.com/Kostaaa1/pass/internal/config"
+import (
+	"github.com/Kostaaa1/pass/internal/crypto"
+)
 
 type Vault struct {
-	config *config.Config
+	config *crypto.Metadata
 }
 
-func New(conf *config.Config) *Vault {
-	return &Vault{config: conf}
-}
+// func New(conf *config.Config) *Vault {
+// 	return &Vault{config: conf}
+// }

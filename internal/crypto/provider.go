@@ -5,16 +5,16 @@ import (
 	"strings"
 )
 
-type Provider int
+type WrapperType int
 
 const (
-	TypeGPG Provider = iota
+	TypeGPG WrapperType = iota
 	TypeAge
 	TypePass
 	typeCount
 )
 
-func (e Provider) IsValid() bool {
+func (e WrapperType) IsValid() bool {
 	switch e {
 	case TypeGPG, TypeAge, TypePass:
 		return true
@@ -23,7 +23,7 @@ func (e Provider) IsValid() bool {
 	}
 }
 
-func ProviderFromString(s string) (Provider, error) {
+func WrapperTypeFromString(s string) (WrapperType, error) {
 	switch strings.ToLower(s) {
 	case "gpg":
 		return TypeGPG, nil
@@ -35,7 +35,7 @@ func ProviderFromString(s string) (Provider, error) {
 	return -1, errors.New("invalid encryption type")
 }
 
-func (e Provider) String() string {
+func (e WrapperType) String() string {
 	switch e {
 	case TypeGPG:
 		return "gpg"
@@ -48,6 +48,6 @@ func (e Provider) String() string {
 	}
 }
 
-func (e Provider) FileExt() string {
+func (e WrapperType) FileExt() string {
 	return "." + e.String()
 }

@@ -2,9 +2,7 @@ package cmd
 
 import (
 	"fmt"
-	"path/filepath"
 
-	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 )
 
@@ -19,25 +17,27 @@ var importCmd = &cobra.Command{
 	Short: "Import passwords from CSV | JSON | YAML files",
 	Args:  cobra.MatchAll(cobra.MinimumNArgs(1), cobra.MaximumNArgs(2)),
 	Run: func(cmd *cobra.Command, args []string) {
-		srcPath := args[0]
+		fmt.Println("called import", args)
 
-		entryName := ""
-		if len(args) > 1 {
-			entryName = args[1]
-		}
+		// srcPath := args[0]
 
-		vaultCtx, err := prepareVault(nil)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
+		// entryName := ""
+		// if len(args) > 1 {
+		// 	entryName = args[1]
+		// }
 
-		dstPath := filepath.Join(vaultCtx.root, entryName)
+		// vaultCtx, err := prepareVault(nil)
+		// if err != nil {
+		// 	fmt.Println(err)
+		// 	return
+		// }
 
-		v := pwvault.New(vaultCtx.config)
-		if err := v.Import(srcPath, dstPath, vaultCtx.provider); err != nil {
-			fmt.Println(err)
-		}
+		// dstPath := filepath.Join(vaultCtx.root, entryName)
+
+		// v := pwvault.New(vaultCtx.config)
+		// if err := v.Import(srcPath, dstPath, vaultCtx.provider); err != nil {
+		// 	fmt.Println(err)
+		// }
 	},
 }
 
