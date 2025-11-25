@@ -10,10 +10,10 @@ type KDF struct {
 }
 
 type Wrapper struct {
-	ID   string      `yaml:"id"`
-	Type WrapperType `yaml:"type"`
-	Blob string      `yaml:"blob"`
-	kdf  *KDF        `yaml:"kdf,omitempty"`
+	Type          WrapperType `yaml:"type"`
+	EncryptedText string      `yaml:"encrypted_text"`
+	KDF           *KDF        `yaml:"kdf,omitempty"`
+	Recipients    []string
 }
 
 type Metadata struct {
@@ -23,22 +23,3 @@ type Metadata struct {
 	CipherText string    `yaml:"cipher_text"`
 	Wrappers   []Wrapper `yaml:"wrappers,omitempty"`
 }
-
-// version: 1
-// nonce: "DAKSO!3214901"
-// pi: 3.14159
-// xmas: true
-// french-hens: 3
-// calling-birds:
-//  - huey
-//  - dewey
-//  - louie
-//  - fred
-// xmas-fifth-day:
-//  calling-birds: four
-//  french-hens: 3
-//  golden-rings: 5
-//  partridges:
-//    count: 1
-//    location: "a pear tree"
-//  turtle-doves: two

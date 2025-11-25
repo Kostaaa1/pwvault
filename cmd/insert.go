@@ -4,13 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -50,27 +48,26 @@ var insertCmd = &cobra.Command{
 
 		metadata := new(crypto.Metadata)
 
-		if len(recipients) > 0 || usePassphrase {
-			metadata = &crypto.Metadata{
-				Version:    1,
-				Cipher:     "xchacha20-poly1305",
-				Nonce:      "",
-				CipherText: "",
-				Wrappers:   collectWrappers(),
-			}
-		} else {
-			f, err := os.Open(filepath.Join(paths.root, ".meta.yaml"))
-			if err != nil {
-				fmt.Println(err)
-				return
-			}
-			defer f.Close()
-
-			if err := yaml.NewDecoder(f).Decode(&metadata); err != nil {
-				fmt.Println(err)
-				return
-			}
-		}
+		// if len(recipients) > 0 || usePassphrase {
+		// 	metadata = &crypto.Metadata{
+		// 		Version:    1,
+		// 		Cipher:     "xchacha20-poly1305",
+		// 		Nonce:      "",
+		// 		CipherText: "",
+		// 		Wrappers:   collectWrappers(),
+		// 	}
+		// } else {
+		// 	f, err := os.Open(filepath.Join(paths.root, ".meta.yaml"))
+		// 	if err != nil {
+		// 		fmt.Println(err)
+		// 		return
+		// 	}
+		// 	defer f.Close()
+		// 	if err := yaml.NewDecoder(f).Decode(&metadata); err != nil {
+		// 		fmt.Println(err)
+		// 		return
+		// 	}
+		// }
 
 		plaintext, err := collectPayload(name)
 		if err != nil {
@@ -84,6 +81,7 @@ var insertCmd = &cobra.Command{
 			return
 		}
 
+		fmt.Println(metadata, enc)
 	},
 }
 
@@ -114,34 +112,6 @@ func buildEntryPaths(name string) entryPaths {
 }
 
 // used if recipients or passphrase are provided via flags
-func collectWrappers() []crypto.Wrapper {
-	wrappers := []crypto.Wrapper{}
-
-	for _, rec := range recipients {
-		t := crypto.TypeGPG
-
-		if strings.HasPrefix(rec, "age") {
-			t = crypto.TypeAge
-		}
-
-		wrappers = append(wrappers, crypto.Wrapper{
-			ID:   rec,
-			Type: t,
-			Blob: "",
-		})
-	}
-
-	if usePassphrase {
-		wrappers = append(wrappers, crypto.Wrapper{
-			ID:   "passphrase",
-			Type: crypto.TypePass,
-			Blob: "",
-		})
-	}
-
-	return nil
-}
-
 func collectPayload(name string) ([]byte, error) {
 	if multiline {
 		return prompt.Multiline(name)
