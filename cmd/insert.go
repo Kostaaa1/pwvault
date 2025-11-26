@@ -46,9 +46,21 @@ var insertCmd = &cobra.Command{
 			}
 		}
 
-		metadata := new(crypto.Metadata)
+		plaintext, err := collectPayload(name)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
 
-		// if len(recipients) > 0 || usePassphrase {
+		enc, err := crypto.Encrypt(plaintext)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		fmt.Println(enc)
+
+		// metadata := new(crypto.Metadata)
 		// 	metadata = &crypto.Metadata{
 		// 		Version:    1,
 		// 		Cipher:     "xchacha20-poly1305",
@@ -68,20 +80,6 @@ var insertCmd = &cobra.Command{
 		// 		return
 		// 	}
 		// }
-
-		plaintext, err := collectPayload(name)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		enc, err := crypto.Encrypt(plaintext)
-		if err != nil {
-			fmt.Println(err)
-			return
-		}
-
-		fmt.Println(metadata, enc)
 	},
 }
 
