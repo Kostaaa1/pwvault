@@ -7,16 +7,20 @@ import (
 	"os/exec"
 )
 
-type age struct{}
+type Age struct{}
 
-func (a *age) Encrypt(w io.Writer, recipients []string, payload []byte, opts EncryptOpts) error {
+func (a *Age) Encrypt(w io.Writer, recipients []string, payload []byte, opts EncryptOpts) error {
 	// age [--encrypt] (-r RECIPIENT | -R PATH)... [--armor] [-o OUTPUT] [INPUT]
 	// age [--encrypt] --passphrase [--armor] [-o OUTPUT] [INPUT]
 
 	args := []string{"--encrypt"}
 
-	for _, rec := range recipients {
-		args = append(args, "-r", rec)
+	if len(recipients) > 0 {
+		for _, rec := range recipients {
+			args = append(args, "-r", rec)
+		}
+	} else {
+		args = append(args, "--passphrase")
 	}
 
 	if opts.Armor {
@@ -26,9 +30,13 @@ func (a *age) Encrypt(w io.Writer, recipients []string, payload []byte, opts Enc
 	args = append(args, "-o", "-")
 
 	cmd := exec.Command("age", args...)
-	cmd.Stdin = bytes.NewBuffer(payload)
-	cmd.Stdout = w
-	cmd.Stderr = os.Stderr
+	// cmd.Stdin = bytes.NewBuffer(payload)
+	// cmd.Stdout = w
+	// cmd.Stderr = os.Stderr
+
+	cmd.Stdin = nil
+	cmd.Stdout = nil
+	cmd.Stderr = nil
 
 	if err := cmd.Run(); err != nil {
 		return err
@@ -37,7 +45,7 @@ func (a *age) Encrypt(w io.Writer, recipients []string, payload []byte, opts Enc
 	return nil
 }
 
-func (a *age) Decrypt(r io.Reader, keyFile string) ([]byte, error) {
+func (a *Age) Decrypt(r io.Reader, keyFile string) ([]byte, error) {
 	// age --decrypt [-i PATH]... [-o OUTPUT] [INPUT]
 	cmd := exec.Command("age", "--decrypt", "-i", keyFile, "-o", "-")
 
