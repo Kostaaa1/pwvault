@@ -53,31 +53,16 @@ func TestEncryption_Age(t *testing.T) {
 		message := []byte("Hello, world")
 		var buffer bytes.Buffer
 
-		enc := age{}
+		enc := age{
+			recipients: []string{keys.recipient},
+			keyfile:    keys.keyFile,
+		}
 
-		err := enc.Encrypt(&buffer, []string{keys.recipient}, message, EncryptOpts{})
+		err := enc.Encrypt(&buffer, message)
 		require.NoError(t, err)
 		require.Greater(t, len(buffer.Bytes()), 0)
 
-		decrypted, err := enc.Decrypt(&buffer, keys.keyFile)
-		require.NoError(t, err)
-		require.Equal(t, len(decrypted), len(message))
-		require.True(t, bytes.Equal(message, decrypted))
-	})
-
-	t.Run("Pass: using passphrase", func(t *testing.T) {
-		keys := generateAgeKey(t)
-
-		message := []byte("Hello, world")
-		var buffer bytes.Buffer
-
-		enc := Age{}
-
-		err := enc.Encrypt(&buffer, []string{keys.recipient}, message, EncryptOpts{})
-		require.NoError(t, err)
-		require.Greater(t, len(buffer.Bytes()), 0)
-
-		decrypted, err := enc.Decrypt(&buffer, keys.keyFile)
+		decrypted, err := enc.Decrypt(&buffer)
 		require.NoError(t, err)
 		require.Equal(t, len(decrypted), len(message))
 		require.True(t, bytes.Equal(message, decrypted))

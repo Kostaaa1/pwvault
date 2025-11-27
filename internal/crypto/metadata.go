@@ -1,6 +1,6 @@
 package crypto
 
-// Key deravation function
+// Key derivation function
 type KDF struct {
 	Memory     uint32 `yaml:"memory"`
 	Iterations uint32 `yaml:"iterations"`
@@ -23,3 +23,17 @@ type Metadata struct {
 	CipherText string    `yaml:"cipher_text"`
 	Wrappers   []Wrapper `yaml:"wrappers,omitempty"`
 }
+
+// func (w *Wrapper) Encryptor() (crypto, error) {
+// 	var e crypto
+// 	switch w.Type {
+// 	case TypeGPG:
+// 		e = &gpg{}
+// 	case TypeAge:
+// 		e = &age{}
+// 	case TypePass:
+// 	default:
+// 		return nil, errors.New("invalid wrapper type")
+// 	}
+// 	return e, nil
+// }

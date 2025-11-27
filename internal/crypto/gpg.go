@@ -8,38 +8,30 @@ import (
 	"strings"
 )
 
-type GPG struct{}
-
-// recipients []string
-
-// func NewGPG(recipients []string) crypto {
-// 	return &gpg{recipients: recipients}
-// }
+type gpg struct {
+	recipients []string
+	armor      bool
+}
 
 // robust gpg wrapper function that enctypts arbitrary bytes for specified recipients.
-func (e *GPG) Encrypt(w io.Writer, recipients []string, payload []byte, params EncryptOpts) error {
+func (e *gpg) Encrypt(w io.Writer, msg []byte) error {
 	// we are creating command that encrypts the arbitrary bytes, and outputs to Stdout.
 	args := []string{"--encrypt", "--quiet", "--output", "-"}
 
 	// armor the output if its provided
-	if params.Armor {
+	if e.armor {
 		args = append(args, "--armor")
 	}
 
-	// this should be removed
-	if params.Force {
-		args = append(args, "--yes")
-	}
-
 	// Iterate over recipients, add them to commend. These recipients will be able to decrypt the message with their private key pair
-	for _, rec := range recipients {
+	for _, rec := range e.recipients {
 		args = append(args, "--recipient", rec)
 	}
 
 	// Initially the file descriptor are set to nil, so we need to tell which ones the gpg subprocess will use.
 	cmd := exec.Command("gpg", args...)
 	// Create io.Reader buffer from the bytes that need to be encrypted
-	cmd.Stdin = bytes.NewReader(payload)
+	cmd.Stdin = bytes.NewReader(msg)
 	// Write the encrypted data to w io.Writer
 	cmd.Stdout = w
 	// assign parent's stderr to the stderr fd of gpg subprocess.
@@ -54,7 +46,7 @@ func (e *GPG) Encrypt(w io.Writer, recipients []string, payload []byte, params E
 
 // gpg wrapper function for decryption.
 // It accepts the source of reading and it outputs the decrypted cipher as []byte
-func (e *GPG) Decrypt(r io.Reader) ([]byte, error) {
+func (e *gpg) Decrypt(r io.Reader) ([]byte, error) {
 	// create the command instance for decryption.
 	cmd := exec.Command("gpg", "--quiet", "--decrypt")
 
