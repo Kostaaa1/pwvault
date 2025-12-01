@@ -3,56 +3,49 @@ package crypto
 import (
 	"crypto/rand"
 	"errors"
-	"io"
 
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-type crypto interface {
-	Encrypt(w io.Writer, msg []byte) error
-	Decrypt(r io.Reader) ([]byte, error)
-}
+func EncryptXChaCha20Poly1305(key []byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
+	if key == nil {
+		chacha, err := GenerateXChaChaKey()
+		if err != nil {
+			return nil, nil, err
+		}
+		key = chacha[:]
+	}
 
-type Encrypted struct {
-	// nonce save to config
-	Nonce []byte `yaml:nonce`
-	// cipher needs to be written to .enc file
-	Ciphertext []byte `yaml:"ciphertext"`
-}
-
-func Encrypt(key []byte, message []byte) (*Encrypted, error) {
 	if len(key) != chacha20poly1305.KeySize {
-		return nil, errors.New("key must be 256-bit (32 bytes) long")
+		return nil, nil, errors.New("key size needs to be length of 32")
 	}
 
-	aead, err := chacha20poly1305.NewX(key)
+	aead, err := chacha20poly1305.NewX(key[:])
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	nonce := make([]byte, chacha20poly1305.NonceSizeX)
+	nonce = make([]byte, chacha20poly1305.NonceSizeX)
+
 	_, err = rand.Read(nonce)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	ciphertext := aead.Seal(nil, nonce, message, nil)
+	ciphertext = aead.Seal(nil, nonce, message, nil)
 
-	return &Encrypted{
-		Nonce:      nonce,
-		Ciphertext: ciphertext,
-	}, nil
+	return nonce, ciphertext, nil
 }
 
-func Decrypt(key []byte, data Encrypted) ([]byte, error) {
+func DecryptXChaChaPoly1305(key, nonce, ciphertext []byte) ([]byte, error) {
 	aead, err := chacha20poly1305.NewX(key)
 	if err != nil {
 		return nil, err
 	}
-	return aead.Open(nil, data.Nonce, data.Ciphertext, nil)
+	return aead.Open(nil, nonce, ciphertext, nil)
 }
 
-func GenerateAEADKey() (key [chacha20poly1305.KeySize]byte, err error) {
+func GenerateXChaChaKey() (key [chacha20poly1305.KeySize]byte, err error) {
 	if _, err := rand.Read(key[:]); err != nil {
 		return key, err
 	}

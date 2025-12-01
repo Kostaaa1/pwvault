@@ -1,39 +1,55 @@
 package crypto
 
-// Key derivation function
-type KDF struct {
-	Memory     uint32 `yaml:"memory"`
-	Iterations uint32 `yaml:"iterations"`
-	Thread     uint8  `yaml:"threads"`
-	SaltLen    uint32 `yaml:"salt_length"`
-	KeyLen     uint32 `yaml:"key_length"`
+type PassRecipient struct {
+	Hash []byte `yaml:"hash"`
+	Salt []byte `yaml:"salt"`
+}
+
+type Recipient struct {
+	ID   *string        `yaml:"id,omitempty"`
+	Pass *PassRecipient `yaml:"pass,omitempty"`
 }
 
 type Wrapper struct {
-	Type          WrapperType `yaml:"type"`
-	EncryptedText string      `yaml:"encrypted_text"`
-	KDF           *KDF        `yaml:"kdf,omitempty"`
-	Recipients    []string
+	// cipher that can be read by recipients
+	CipherKey  []byte      `yaml:"cipher_key"`
+	Recipients []Recipient `yaml:"recipients"`
 }
 
 type Metadata struct {
-	Version    uint64    `yaml:"version"`
-	Nonce      string    `yaml:"nonce"`
-	Cipher     string    `yaml:"cipher"`
-	CipherText string    `yaml:"cipher_text"`
-	Wrappers   []Wrapper `yaml:"wrappers,omitempty"`
+	Version uint64 `yaml:"version"`
+	// DEK nonce - decryption
+	Nonce []byte `yaml:"nonce"`
+	// crypto algorithm that is being used for encrypting the DEK
+	Cipher string `yaml:"cipher"`
+	// location of the ciphertext
+	CipherText []byte `yaml:"cipher_text"`
+	// wrappers that can encrypt/decrypt thekey
+	Wrappers map[WrapperType]Wrapper `yaml:"wrappers,omitempty"`
 }
 
-// func (w *Wrapper) Encryptor() (crypto, error) {
-// 	var e crypto
-// 	switch w.Type {
-// 	case TypeGPG:
-// 		e = &gpg{}
-// 	case TypeAge:
-// 		e = &age{}
-// 	case TypePass:
-// 	default:
-// 		return nil, errors.New("invalid wrapper type")
-// 	}
-// 	return e, nil
-// }
+func (m *Metadata) AddAsymmetricRecipient(t WrapperType, id string) {
+	w := m.Wrappers[t]
+	w.Recipients = append(w.Recipients, Recipient{
+		ID: &id,
+	})
+}
+
+func (m *Metadata) AddSymmetricRecipient() {
+	// w := m.Wrappers[t]
+	// w.Recipients = append(w.Recipients, Recipient{
+	// 	ID:   nil,
+	// 	Pass: &PassRecipient{},
+	// })
+}
+
+func (m *Metadata) WrapAll() error {
+	// process recipients concurrently
+	// implement worker pool
+	// work - based on type, get the encryptor, encrypt the message (DEK in this case), adjust the Wrapper
+
+	for t, wrapper := range m.Wrappers {
+	}
+
+	return nil
+}

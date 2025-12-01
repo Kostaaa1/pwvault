@@ -6,34 +6,55 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-type passphrase struct {
-	ps Password
+type kdf struct {
+	Memory  uint32 `yaml:"memory"`
+	Time    uint32 `yaml:"iterations"`
+	Threads uint8  `yaml:"threads"`
+	SaltLen uint32 `yaml:"salt_length"`
+	KeyLen  uint32 `yaml:"key_length"`
 }
 
-func defaultOWASPParams() KDF {
-	return KDF{
-		Memory:     64 * 1024,
-		Thread:     2,
-		Iterations: 3,
-		SaltLen:    16,
-		KeyLen:     32,
+func argonOWASPParams() kdf {
+	return kdf{
+		Memory:  64 * 1024,
+		Threads: 2,
+		Time:    3,
+		SaltLen: 16,
+		KeyLen:  32,
 	}
+}
+
+type HashedPw struct {
+	Hash []byte
+	Salt []byte
 }
 
 type Password []byte
 
-func (pw Password) Hash() ([]byte, error) {
-	p := defaultOWASPParams()
+func (pw Password) Hash() (*HashedPw, error) {
+	p := argonOWASPParams()
 
 	salt, err := GenerateKey(int(p.SaltLen))
 	if err != nil {
 		return nil, err
 	}
 
-	return argon2.IDKey(pw, salt, p.Iterations, p.Memory, p.Thread, p.KeyLen), nil
+	return &HashedPw{
+		Hash: argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen),
+		Salt: salt,
+	}, nil
 }
 
-func (p *passphrase) Encrypt(w io.Writer, msg []byte) error {
+func (pw Password) Clear() {
+	for i := range pw {
+		pw[i] = 0
+	}
+}
+
+type passphrase struct {
+}
+
+func (pp *passphrase) Encrypt(w io.Writer, msg []byte) error {
 	return nil
 }
 

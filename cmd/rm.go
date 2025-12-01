@@ -18,6 +18,7 @@ var rmCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		name := args[0]
 		fmt.Println("called", name)
+		// paths := buildEntryPaths(name)
 
 		// data, err := prepareVault(nil)
 		// if err != nil {

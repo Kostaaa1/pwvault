@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Kostaaa1/pass/internal/crypto"
 	"golang.org/x/term"
 )
 
@@ -20,11 +21,46 @@ func readPassword(question string) []byte {
 
 func ReadPassword(name string) ([]byte, error) {
 	pw := readPassword(fmt.Sprintf("Enter password for %s: ", name))
-	pw2 := readPassword(fmt.Sprintf("Retype password for %s: ", name))
-	if !bytes.Equal(pw, pw2) {
+
+	retyped := readPassword(fmt.Sprintf("Retype password for %s: ", name))
+	if !bytes.Equal(pw, retyped) {
 		return nil, errors.New("error: the entered passwords do not match")
 	}
+
 	return pw, nil
+}
+
+func ReadPasswordAndHashIt() (*crypto.HashedPw, error) {
+	b, err := ReadPassword("TODO: entity")
+	if err != nil {
+		return nil, err
+	}
+	pw := crypto.Password(b)
+
+	hashed, err := pw.Hash()
+	if err != nil {
+		return nil, err
+	}
+	pw.Clear()
+
+	return hashed, nil
+}
+
+func ComparePasswordHashes(hash, salt []byte) (*crypto.HashedPw, error) {
+	typed, err := ReadPassword("TODO: entity")
+	if err != nil {
+		return nil, err
+	}
+
+	pw := crypto.Password(typed)
+
+	hashed, err := pw.Hash()
+	if err != nil {
+		return nil, err
+	}
+	pw.Clear()
+
+	return hashed, nil
 }
 
 func Multiline(name string) ([]byte, error) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/fs"
@@ -15,9 +16,8 @@ var (
 	multiline   bool
 	forceInsert bool
 	armor       bool
-
-	usePassphrase bool
-	recipients    []string
+	useMaster   bool
+	recipients  []string
 )
 
 var insertCmd = &cobra.Command{
@@ -26,61 +26,72 @@ var insertCmd = &cobra.Command{
 	Short: "Usage: pwvault insert [--multiline,-m] [--force,-f] entry-name",
 	Run: func(cmd *cobra.Command, args []string) {
 		// PREP:
-		// If this entry already exist - ask for overwrite or overrwite it if --force is provided
-		// If it does not exist - check if recipients or passphrase is provided (then create new metadate yaml for this entry)
-		// Otherwise - look for default config at root level
-		// WORK:
-		// generate DEK, random 32 byte slice
-		// this DEK will be used in symmetric encryption of the data - xchacha20-poly1305
-		// in parallel - encrypt DEK with each of the wrapper, encode it to base64 and store it in metadata yaml
-		// can this be done in parallel, is it to expensive? use semaphore to limit the number of working goroutines
-		// finally - encrypt the data with DEK and store it in .enc file
+		// Get paths for the name
+		// if there is an entry with this name, ask for overwrite
+		// Collect data to encrypt
+		// Generate DEK and encrypt the data.
+		// Collect Cipher text and nonce
+		// open the file if it exists and decode it as yaml - just read the version from it
+		// create new metadata, use version from the file
+		// for each wrapper - encrypt the cipher DEK and overwrite the metadata struct
+		// create 2 files for this entry, .enc (message ciphertext) and .meta.yaml (holds base metadata nad wrappers that can decrypt it)
 
 		name := args[0]
 
 		paths := buildEntryPaths(name)
-		if _, err := os.Stat(paths.enc); !os.IsNotExist(err) && !forceInsert {
-			forceInsert = prompt.Confirm(fmt.Sprintf("Entry %s already exists. Overwrite?", name))
-			if !forceInsert {
+		_, osStatErr := os.Stat(paths.enc)
+		if !os.IsNotExist(osStatErr) && !forceInsert {
+			if ok := prompt.Confirm(fmt.Sprintf("Entry %s already exists. Overwrite?", name)); !ok {
 				return
 			}
 		}
 
-		plaintext, err := collectPayload(name)
+		plaintext, err := collectTextToEncrypt(name)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		enc, err := crypto.Encrypt(plaintext)
+		nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(nil, plaintext)
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		fmt.Println(enc)
-
-		// metadata := new(crypto.Metadata)
-		// 	metadata = &crypto.Metadata{
-		// 		Version:    1,
-		// 		Cipher:     "xchacha20-poly1305",
-		// 		Nonce:      "",
-		// 		CipherText: "",
-		// 		Wrappers:   collectWrappers(),
-		// 	}
-		// } else {
-		// 	f, err := os.Open(filepath.Join(paths.root, ".meta.yaml"))
-		// 	if err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// 	defer f.Close()
-		// 	if err := yaml.NewDecoder(f).Decode(&metadata); err != nil {
-		// 		fmt.Println(err)
-		// 		return
-		// 	}
-		// }
+		fmt.Println(nonce, ciphertext)
 	},
+}
+
+func createMetadata(nonce, ciphertext []byte) (*crypto.Metadata, error) {
+	metadata := &crypto.Metadata{
+		Version: 1,
+		Cipher:  "xchacha20-poly1305",
+		Nonce:   nonce,
+		// store .enc path instead
+		CipherText: ciphertext,
+		Wrappers:   map[crypto.WrapperType]crypto.Wrapper{},
+	}
+
+	for _, rec := range recipients {
+		t := crypto.TypeGPG
+		if strings.HasPrefix(rec, "age") {
+			t = crypto.TypeAge
+		}
+		metadata.AddAsymmetricRecipient(t, rec)
+	}
+
+	// handle symmetric
+	if useMaster {
+		metadata.AddSymmetricRecipient()
+		// metadata.Wrappers = append(metadata.Wrappers, crypto.Wrapper{
+		// 	Type:      crypto.TypePass,
+		// 	CipherKey: ciphertext,
+		// })
+	}
+
+	metadata.WrapAll()
+
+	return nil, nil
 }
 
 type entryPaths struct {
@@ -110,7 +121,7 @@ func buildEntryPaths(name string) entryPaths {
 }
 
 // used if recipients or passphrase are provided via flags
-func collectPayload(name string) ([]byte, error) {
+func collectTextToEncrypt(name string) ([]byte, error) {
 	if multiline {
 		return prompt.Multiline(name)
 	}
@@ -119,8 +130,7 @@ func collectPayload(name string) ([]byte, error) {
 
 func init() {
 	insertCmd.Flags().StringArrayVarP(&recipients, "recipients", "r", []string{}, "gpg | age recipients separated by comma for encrypting the entry")
-	insertCmd.Flags().BoolVarP(&usePassphrase, "passphrase", "p", false, "passphrase to use for encryption")
-
+	insertCmd.Flags().BoolVar(&useMaster, "master", false, "passphrase to use for encryption")
 	insertCmd.Flags().BoolVarP(&armor, "armor", "a", false, "")
 	insertCmd.Flags().BoolVarP(&multiline, "multiline", "m", false, "")
 	insertCmd.Flags().BoolVarP(&forceInsert, "force", "f", false, "")

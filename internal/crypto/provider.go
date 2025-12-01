@@ -14,6 +14,10 @@ const (
 	typeCount
 )
 
+// func InitWrapperMap() map[WrapperType]Wrapper {
+// 	return make(map[WrapperType]Wrapper, typeCount)
+// }
+
 func (e WrapperType) IsValid() bool {
 	switch e {
 	case TypeGPG, TypeAge, TypePass:

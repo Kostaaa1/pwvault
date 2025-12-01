@@ -10,7 +10,6 @@ package pwvault
 func (v *Vault) Insert(name string) error {
 	// PREP:
 	// check if config exists for this name
-
 	// if err := fs.Mkdir(filepath.Dir(params.Path)); err != nil {
 	// 	return err
 	// }
