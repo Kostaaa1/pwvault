@@ -3,13 +3,12 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -20,11 +19,15 @@ var (
 	recipients  []string
 )
 
+func insertErrWrap(err error) error {
+	return fmt.Errorf("insert failed: %w", err)
+}
+
 var insertCmd = &cobra.Command{
 	Use:   "insert",
 	Args:  cobra.MinimumNArgs(1),
 	Short: "Usage: pwvault insert [--multiline,-m] [--force,-f] entry-name",
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		// PREP:
 		// Get paths for the name
 		// if there is an entry with this name, ask for overwrite
@@ -35,89 +38,96 @@ var insertCmd = &cobra.Command{
 		// create new metadata, use version from the file
 		// for each wrapper - encrypt the cipher DEK and overwrite the metadata struct
 		// create 2 files for this entry, .enc (message ciphertext) and .meta.yaml (holds base metadata nad wrappers that can decrypt it)
-
 		name := args[0]
-
 		paths := buildEntryPaths(name)
-		_, osStatErr := os.Stat(paths.enc)
-		if !os.IsNotExist(osStatErr) && !forceInsert {
+
+		// check if cipher file already exists
+		if _, err := os.Stat(paths.enc); !os.IsNotExist(err) && !forceInsert {
 			if ok := prompt.Confirm(fmt.Sprintf("Entry %s already exists. Overwrite?", name)); !ok {
-				return
+				return nil
 			}
 		}
 
+		// if no flag recipients (master, recipients), read metadata from root (which must not be deleted)
+		var globalMeta *crypto.Metadata
+		if len(recipients) == 0 && !useMaster {
+			md, err := fs.ReadGlobalMetadata()
+			if err != nil {
+				return insertErrWrap(err)
+			}
+			globalMeta = md
+		}
+
+		// get the plaintext data to encrypt
 		plaintext, err := collectTextToEncrypt(name)
 		if err != nil {
 			fmt.Println(err)
-			return
+			return insertErrWrap(err)
 		}
 
-		nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(nil, plaintext)
+		dek, err := crypto.GenerateXChaChaKey()
 		if err != nil {
-			fmt.Println(err)
-			return
+			return insertErrWrap(err)
 		}
 
-		fmt.Println(nonce, ciphertext)
+		// cipher text needs to be written to .enc file
+		// nonce is being used in metadata
+		nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(dek, plaintext)
+		if err != nil {
+			return insertErrWrap(err)
+		}
+
+		metadata, err := buildMetadata(globalMeta, nonce, dek[:], paths.enc, name)
+		if err != nil {
+			return insertErrWrap(err)
+		}
+
+		b, err := yaml.Marshal(metadata)
+		if err != nil {
+			return insertErrWrap(err)
+		}
+
+		// TODO: this should be transactional??? what if one of write functions fails?
+		if err := fs.WriteFile(paths.meta, b); err != nil {
+			return insertErrWrap(err)
+		}
+
+		if err := fs.WriteFile(paths.enc, ciphertext); err != nil {
+			return insertErrWrap(err)
+		}
+
+		return nil
 	},
 }
 
-func createMetadata(nonce, ciphertext []byte) (*crypto.Metadata, error) {
-	metadata := &crypto.Metadata{
-		Version: 1,
-		Cipher:  "xchacha20-poly1305",
-		Nonce:   nonce,
-		// store .enc path instead
-		CipherText: ciphertext,
-		Wrappers:   map[crypto.WrapperType]crypto.Wrapper{},
+func buildMetadata(globalMeta *crypto.Metadata, nonce, dek []byte, encPath, name string) (md *crypto.Metadata, err error) {
+	metadata := crypto.NewMetadata(nonce, encPath)
+
+	if globalMeta != nil {
+		metadata.SetWrappers(globalMeta.Wrappers)
 	}
 
 	for _, rec := range recipients {
-		t := crypto.TypeGPG
-		if strings.HasPrefix(rec, "age") {
-			t = crypto.TypeAge
+		t, err := crypto.DiscoverBackendType(&rec)
+		if err != nil {
+			return nil, err
 		}
-		metadata.AddAsymmetricRecipient(t, rec)
+		metadata.AddRecipient(t, rec)
 	}
 
-	// handle symmetric
 	if useMaster {
-		metadata.AddSymmetricRecipient()
-		// metadata.Wrappers = append(metadata.Wrappers, crypto.Wrapper{
-		// 	Type:      crypto.TypePass,
-		// 	CipherKey: ciphertext,
-		// })
+		hash, err := prompt.ReadMasterPassword(name)
+		if err != nil {
+			return nil, err
+		}
+		metadata.AddRecipient("passphrase", hash)
 	}
 
-	metadata.WrapAll()
-
-	return nil, nil
-}
-
-type entryPaths struct {
-	root string
-	dir  string
-	name string
-	meta string
-	enc  string
-}
-
-func buildEntryPaths(name string) entryPaths {
-	root, err := fs.PersistRootPath()
-	if err != nil {
-		panic(err)
+	if err := metadata.WrapAll(dek); err != nil {
+		return nil, err
 	}
 
-	dir, file := filepath.Split(name)
-	entryDir := filepath.Join(root, dir)
-
-	return entryPaths{
-		root: root,
-		dir:  entryDir,
-		name: file,
-		meta: filepath.Join(entryDir, "."+file+".meta.yaml"),
-		enc:  filepath.Join(entryDir, file+".enc"),
-	}
+	return metadata, nil
 }
 
 // used if recipients or passphrase are provided via flags

@@ -2,15 +2,15 @@ package cmd
 
 import (
 	"os"
+	"path/filepath"
 
+	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/spf13/cobra"
 )
 
 var (
 	appName = "Password Vault"
 	copy    = false
-	// entriesToImport = []string{}
-	// entriesToExport = []string{}
 )
 
 var rootCmd = &cobra.Command{
@@ -32,6 +32,7 @@ var rootCmd = &cobra.Command{
 		// 	}
 		// 	return
 		// }
+
 		// if len(entriesToExport) > 0 {
 		// 	return
 		// }
@@ -43,6 +44,32 @@ var rootCmd = &cobra.Command{
 
 		showCmd.Run(cmd, args)
 	},
+}
+
+type entryPaths struct {
+	root string
+	dir  string
+	name string
+	meta string
+	enc  string
+}
+
+func buildEntryPaths(name string) entryPaths {
+	root, err := fs.PersistRootPath()
+	if err != nil {
+		panic(err)
+	}
+
+	dir, file := filepath.Split(name)
+	entryDir := filepath.Join(root, dir)
+
+	return entryPaths{
+		root: root,
+		dir:  entryDir,
+		name: file,
+		meta: filepath.Join(entryDir, "."+file+".meta.yaml"),
+		enc:  filepath.Join(entryDir, file+".enc"),
+	}
 }
 
 func Execute() {

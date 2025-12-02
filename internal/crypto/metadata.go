@@ -1,54 +1,109 @@
 package crypto
 
-type PassRecipient struct {
-	Hash []byte `yaml:"hash"`
-	Salt []byte `yaml:"salt"`
-}
+import (
+	"bytes"
+	"context"
+	"errors"
+	"sync"
+)
 
-type Recipient struct {
-	ID   *string        `yaml:"id,omitempty"`
-	Pass *PassRecipient `yaml:"pass,omitempty"`
-}
-
-type Wrapper struct {
+type wrapper struct {
 	// cipher that can be read by recipients
-	CipherKey  []byte      `yaml:"cipher_key"`
-	Recipients []Recipient `yaml:"recipients"`
+	CipherKey string `json:"cipher_key" yaml:"cipher_key"`
+	// asymmetric public keys or encoded argon2id kdf params with salt
+	Recipients []string `json:"recipients" yaml:"recipients"`
 }
 
 type Metadata struct {
-	Version uint64 `yaml:"version"`
+	Version uint64 `json:"version" yaml:"version"`
 	// DEK nonce - decryption
-	Nonce []byte `yaml:"nonce"`
+	Nonce []byte `json:"nonce" yaml:"nonce"`
 	// crypto algorithm that is being used for encrypting the DEK
-	Cipher string `yaml:"cipher"`
+	Cipher string `json:"cipher" yaml:"cipher"`
 	// location of the ciphertext
-	CipherText []byte `yaml:"cipher_text"`
+	CipherTextPath string `json:"cipher_text_path" yaml:"cipher_text_path"`
 	// wrappers that can encrypt/decrypt thekey
-	Wrappers map[WrapperType]Wrapper `yaml:"wrappers,omitempty"`
+	Wrappers map[backendType]wrapper `json:"wrappers" yaml:"wrappers"`
 }
 
-func (m *Metadata) AddAsymmetricRecipient(t WrapperType, id string) {
+func NewMetadata(nonce []byte, cipherTextPath string) *Metadata {
+	return &Metadata{
+		Version:        1,
+		Nonce:          nonce,
+		Cipher:         "poly305",
+		CipherTextPath: cipherTextPath,
+		Wrappers:       map[backendType]wrapper{},
+	}
+}
+
+func (m *Metadata) SetWrappers(w map[backendType]wrapper) {
+	m.Wrappers = w
+}
+
+// Recipient will be recognized as pass if recipient is nil or empty string
+// Age recipients starts with age prefix
+// GPG keys are h
+func (m *Metadata) AddRecipient(t backendType, rec string) {
 	w := m.Wrappers[t]
-	w.Recipients = append(w.Recipients, Recipient{
-		ID: &id,
-	})
+	w.Recipients = append(w.Recipients, rec)
+	m.Wrappers[t] = w
 }
 
-func (m *Metadata) AddSymmetricRecipient() {
-	// w := m.Wrappers[t]
-	// w.Recipients = append(w.Recipients, Recipient{
-	// 	ID:   nil,
-	// 	Pass: &PassRecipient{},
-	// })
+func (m *Metadata) work(ctx context.Context, t backendType, dek []byte) error {
+	w := m.Wrappers[t]
+	enc := t.dekEncryptor(w.Recipients)
+
+	var buf bytes.Buffer
+	if err := enc.Encrypt(ctx, &buf, dek); err != nil {
+		return err
+	}
+
+	w.CipherKey = buf.String()
+	m.Wrappers[t] = w
+	return nil
 }
 
-func (m *Metadata) WrapAll() error {
-	// process recipients concurrently
-	// implement worker pool
-	// work - based on type, get the encryptor, encrypt the message (DEK in this case), adjust the Wrapper
+func (m *Metadata) WrapAll(dek []byte) error {
+	if len(m.Wrappers) == 0 {
+		return errors.New("no wrappers configured in m.Metadata")
+	}
 
-	for t, wrapper := range m.Wrappers {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var wg sync.WaitGroup
+	errCh := make(chan error, 1)
+
+	// TODO: collect all errors
+
+	for t := range m.Wrappers {
+		t := t
+
+		wg.Add(1)
+		go func(t backendType) {
+			defer wg.Done()
+
+			select {
+			case <-ctx.Done():
+				return
+			default:
+			}
+
+			if err := m.work(ctx, t, dek); err != nil {
+				select {
+				case errCh <- err:
+					cancel()
+				default:
+				}
+			}
+		}(t)
+	}
+
+	wg.Wait()
+	close(errCh)
+
+	if err, ok := <-errCh; ok {
+		return err
 	}
 
 	return nil

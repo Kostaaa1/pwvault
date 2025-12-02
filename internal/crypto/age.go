@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -13,7 +14,7 @@ type age struct {
 	keyfile    string
 }
 
-func (a *age) Encrypt(w io.Writer, msg []byte) error {
+func (a *age) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	// age [--encrypt] (-r RECIPIENT | -R PATH)... [--armor] [-o OUTPUT] [INPUT]
 	// age [--encrypt] --passphrase [--armor] [-o OUTPUT] [INPUT]
 	args := []string{"--encrypt"}
@@ -32,7 +33,7 @@ func (a *age) Encrypt(w io.Writer, msg []byte) error {
 
 	args = append(args, "-o", "-")
 
-	cmd := exec.Command("age", args...)
+	cmd := exec.CommandContext(ctx, "age", args...)
 	cmd.Stdin = bytes.NewBuffer(msg)
 	cmd.Stdout = w
 	cmd.Stderr = os.Stderr
@@ -44,9 +45,9 @@ func (a *age) Encrypt(w io.Writer, msg []byte) error {
 	return nil
 }
 
-func (a *age) Decrypt(r io.Reader) ([]byte, error) {
+func (a *age) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
 	// age --decrypt [-i PATH]... [-o OUTPUT] [INPUT]
-	cmd := exec.Command("age", "--decrypt", "-i", a.keyfile, "-o", "-")
+	cmd := exec.CommandContext(ctx, "age", "--decrypt", "-i", a.keyfile, "-o", "-")
 
 	cmd.Stdin = r
 	var out bytes.Buffer

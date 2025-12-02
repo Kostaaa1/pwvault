@@ -12,6 +12,10 @@ import (
 	"golang.org/x/term"
 )
 
+var (
+	ErrPasswordNotMatched = errors.New("error: the entered passwords do not match")
+)
+
 func readPassword(question string) []byte {
 	fmt.Print(question)
 	byteInput, _ := term.ReadPassword(int(os.Stdin.Fd()))
@@ -20,47 +24,31 @@ func readPassword(question string) []byte {
 }
 
 func ReadPassword(name string) ([]byte, error) {
-	pw := readPassword(fmt.Sprintf("Enter password for %s: ", name))
-
-	retyped := readPassword(fmt.Sprintf("Retype password for %s: ", name))
+	pw := readPassword(fmt.Sprintf("Enter password you want to store for %s: ", name))
+	retyped := readPassword("Re-enter to confirm: ")
 	if !bytes.Equal(pw, retyped) {
-		return nil, errors.New("error: the entered passwords do not match")
+		return nil, ErrPasswordNotMatched
 	}
 
 	return pw, nil
 }
 
-func ReadPasswordAndHashIt() (*crypto.HashedPw, error) {
-	b, err := ReadPassword("TODO: entity")
-	if err != nil {
-		return nil, err
-	}
-	pw := crypto.Password(b)
+func ReadMasterPassword(name string) (string, error) {
+	pw := readPassword(fmt.Sprintf("Enter your master password (used to encrypt and unlock this secret) for %s: ", name))
 
-	hashed, err := pw.Hash()
-	if err != nil {
-		return nil, err
-	}
-	pw.Clear()
-
-	return hashed, nil
-}
-
-func ComparePasswordHashes(hash, salt []byte) (*crypto.HashedPw, error) {
-	typed, err := ReadPassword("TODO: entity")
-	if err != nil {
-		return nil, err
+	retyped := readPassword("Re-enter master password to confirm: ")
+	if !bytes.Equal(pw, retyped) {
+		return "", ErrPasswordNotMatched
 	}
 
-	pw := crypto.Password(typed)
+	p := crypto.Argon2Params()
 
-	hashed, err := pw.Hash()
+	encoded, err := crypto.GeneratePasswordHash(pw, &p)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	pw.Clear()
 
-	return hashed, nil
+	return encoded, nil
 }
 
 func Multiline(name string) ([]byte, error) {

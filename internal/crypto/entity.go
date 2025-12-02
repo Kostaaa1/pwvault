@@ -1,25 +1,19 @@
 package crypto
 
 import (
+	"context"
 	"crypto/rand"
-	"errors"
+	"io"
 
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-func EncryptXChaCha20Poly1305(key []byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
-	if key == nil {
-		chacha, err := GenerateXChaChaKey()
-		if err != nil {
-			return nil, nil, err
-		}
-		key = chacha[:]
-	}
+type crypto interface {
+	Encrypt(ctx context.Context, w io.Writer, msg []byte) error
+	Decrypt(ctx context.Context, r io.Reader) ([]byte, error)
+}
 
-	if len(key) != chacha20poly1305.KeySize {
-		return nil, nil, errors.New("key size needs to be length of 32")
-	}
-
+func EncryptXChaCha20Poly1305(key [chacha20poly1305.KeySize]byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
 	aead, err := chacha20poly1305.NewX(key[:])
 	if err != nil {
 		return nil, nil, err

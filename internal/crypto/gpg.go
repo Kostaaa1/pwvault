@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -14,7 +15,7 @@ type gpg struct {
 }
 
 // robust gpg wrapper function that enctypts arbitrary bytes for specified recipients.
-func (e *gpg) Encrypt(w io.Writer, msg []byte) error {
+func (e *gpg) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	// we are creating command that encrypts the arbitrary bytes, and outputs to Stdout.
 	args := []string{"--encrypt", "--quiet", "--output", "-"}
 
@@ -29,7 +30,7 @@ func (e *gpg) Encrypt(w io.Writer, msg []byte) error {
 	}
 
 	// Initially the file descriptor are set to nil, so we need to tell which ones the gpg subprocess will use.
-	cmd := exec.Command("gpg", args...)
+	cmd := exec.CommandContext(ctx, "gpg", args...)
 	// Create io.Reader buffer from the bytes that need to be encrypted
 	cmd.Stdin = bytes.NewReader(msg)
 	// Write the encrypted data to w io.Writer
@@ -46,9 +47,9 @@ func (e *gpg) Encrypt(w io.Writer, msg []byte) error {
 
 // gpg wrapper function for decryption.
 // It accepts the source of reading and it outputs the decrypted cipher as []byte
-func (e *gpg) Decrypt(r io.Reader) ([]byte, error) {
+func (e *gpg) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
 	// create the command instance for decryption.
-	cmd := exec.Command("gpg", "--quiet", "--decrypt")
+	cmd := exec.CommandContext(ctx, "gpg", "--quiet", "--decrypt")
 
 	// gpg uses either FILE PATH or STDIN as reading source.
 	// for decrypting, gpg might need the passphrase of the private key, so it spawns the separate process gpg-agent. They talk through UNIX socket, not the file descriptors. Since the cmd.Stdin is now a pipe [io.Reader], the gpg-agent process cannot get the fd of GPG process. In that case, it uses GPG_TTY env variable for tty device. If not found it writes error: nappropriate ioctl for device
@@ -59,6 +60,8 @@ func (e *gpg) Decrypt(r io.Reader) ([]byte, error) {
 
 	// get the tty from current terminal and set the GPG_TTY variable for gpg-agent and pinentry
 	ttyCmd := exec.Command("tty")
+	// use parents stdin so tty can get the user's terminal name
+	ttyCmd.Stdin = os.Stdin
 	ttyOut, err := ttyCmd.Output()
 	if err == nil {
 		tty := strings.TrimSpace(string(ttyOut))

@@ -1,15 +1,20 @@
 package fs
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Kostaaa1/pass/internal/crypto"
+	"gopkg.in/yaml.v3"
 )
 
 var (
-	defaultRootName = ".pwvault"
+	defaultRootName    = ".pwvault"
+	globalMetadataName = "global.meta.yaml"
 )
 
 func Mkdir(name string) error {
@@ -42,6 +47,60 @@ func PersistRootPath() (string, error) {
 	}
 
 	return root, nil
+}
+
+func ReadGlobalMetadata() (md *crypto.Metadata, err error) {
+	root, err := RootPath()
+	if err != nil {
+		return nil, err
+	}
+
+	md, err = ReadMetadata(filepath.Join(root, globalMetadataName))
+	if err != nil {
+		return nil, err
+	}
+
+	return md, nil
+}
+
+func ReadMetadata(p string) (md *crypto.Metadata, err error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	if err := yaml.NewDecoder(f).Decode(&md); err != nil {
+		return nil, err
+	}
+
+	return md, nil
+}
+
+// TODO: write files atomically
+func WriteFile(p string, b []byte) error {
+	if len(b) == 0 {
+		return errors.New("byte slice is empty")
+	}
+
+	// persist parent
+	if err := Mkdir(filepath.Dir(p)); err != nil {
+		return err
+	}
+
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	_, err = f.Write(b)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("touch: '%s'\n", p)
+	return nil
 }
 
 func WalkAndRemove(dirPath string) error {

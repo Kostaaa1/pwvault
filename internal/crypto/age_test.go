@@ -58,11 +58,11 @@ func TestEncryption_Age(t *testing.T) {
 			keyfile:    keys.keyFile,
 		}
 
-		err := enc.Encrypt(&buffer, message)
+		err := enc.Encrypt(t.Context(), &buffer, message)
 		require.NoError(t, err)
 		require.Greater(t, len(buffer.Bytes()), 0)
 
-		decrypted, err := enc.Decrypt(&buffer)
+		decrypted, err := enc.Decrypt(t.Context(), &buffer)
 		require.NoError(t, err)
 		require.Equal(t, len(decrypted), len(message))
 		require.True(t, bytes.Equal(message, decrypted))
