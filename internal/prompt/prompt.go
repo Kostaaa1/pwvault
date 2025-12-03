@@ -6,22 +6,52 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 
-	"github.com/Kostaaa1/pass/internal/crypto"
 	"golang.org/x/term"
 )
 
 var (
-	ErrPasswordNotMatched = errors.New("error: the entered passwords do not match")
+	ErrPasswordNotMatched = errors.New("passwords do not match")
+	ErrInvalidTerminal    = errors.New("stdin is not terminal")
 )
 
+func realStdin() (isTerm bool, f *os.File, err error) {
+	if term.IsTerminal(int(os.Stdin.Fd())) {
+		return true, os.Stdin, nil
+	}
+
+	p := "/dev/tty"
+
+	switch runtime.GOOS {
+	case "windows":
+		p = "CON"
+	}
+
+	f, err = os.Open(p)
+	if err != nil {
+		return false, nil, err
+	}
+
+	return false, f, nil
+}
+
 func readPassword(question string) (pw []byte, err error) {
-	fmt.Print(question)
-	pw, err = term.ReadPassword(int(os.Stdin.Fd()))
+	isTerm, in, err := realStdin()
 	if err != nil {
 		return nil, err
 	}
+	if !isTerm {
+		defer in.Close()
+	}
+
+	fmt.Println(question)
+	pw, err = term.ReadPassword(int(in.Fd()))
+	if err != nil {
+		return nil, err
+	}
+
 	return bytes.TrimSpace(pw), nil
 }
 
@@ -40,37 +70,19 @@ func ReadPassword(name string) ([]byte, error) {
 	return pw, nil
 }
 
-func ReadMasterPassword(name string) (string, error) {
-	pw, err := readPassword(fmt.Sprintf("Enter your master password (used to encrypt and unlock this secret) for %s: ", name))
-	if err != nil {
-		return "", err
-	}
-
-	retyped, err := readPassword("Re-enter master password to confirm: ")
-	if err != nil {
-		return "", err
-	}
-
-	if !bytes.Equal(pw, retyped) {
-		return "", ErrPasswordNotMatched
-	}
-
-	p := crypto.Argon2Params()
-
-	encoded, err := crypto.GeneratePasswordHash(pw, &p)
-	if err != nil {
-		return "", err
-	}
-
-	return encoded, nil
-}
-
 func Multiline(name string) ([]byte, error) {
-	fmt.Printf("Enter message of %s. Press Ctrl+D when finished:\n\n", name)
+	isTerm, in, err := realStdin()
+	if err != nil {
+		return nil, err
+	}
+	if !isTerm {
+		defer in.Close()
+	}
 
+	fmt.Printf("Enter message of %s. Press Ctrl+D when finished:\n\n", name)
 	var data []byte
 
-	scanner := bufio.NewScanner(os.Stdin)
+	scanner := bufio.NewScanner(in)
 	for scanner.Scan() {
 		data = append(data, scanner.Bytes()...)
 		data = append(data, '\n')
@@ -79,13 +91,22 @@ func Multiline(name string) ([]byte, error) {
 	return bytes.TrimSpace(data), nil
 }
 
-func Confirm(question string) bool {
+func Confirm(question string) (bool, error) {
+	isTerm, in, err := realStdin()
+	if err != nil {
+		return false, err
+	}
+	if !isTerm {
+		defer in.Close()
+	}
+
 	fmt.Print(question + " [y/N]: ")
-	reader := bufio.NewReader(os.Stdin)
+	reader := bufio.NewReader(in)
 	line, err := reader.ReadString('\n')
 	if err != nil {
-		return false
+		return false, err
 	}
+
 	input := strings.TrimSpace(strings.ToLower(line))
-	return input == "y" || input == "yes"
+	return input == "y" || input == "yes", nil
 }

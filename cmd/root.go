@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 
@@ -10,7 +11,6 @@ import (
 
 var (
 	appName = "Password Vault"
-	copy    = false
 )
 
 var rootCmd = &cobra.Command{
@@ -54,15 +54,13 @@ type entryPaths struct {
 	enc  string
 }
 
-func buildEntryPaths(name string) (*entryPaths, error) {
+func buildPathsForEntry(name string) (*entryPaths, error) {
 	root, err := fs.PersistRootPath()
 	if err != nil {
 		return nil, err
 	}
-
 	dir, file := filepath.Split(name)
 	entryDir := filepath.Join(root, dir)
-
 	return &entryPaths{
 		root: root,
 		dir:  entryDir,
@@ -72,13 +70,26 @@ func buildEntryPaths(name string) (*entryPaths, error) {
 	}, nil
 }
 
-func Execute() {
+func Execute() rootCommandFlags {
 	err := rootCmd.Execute()
 	if err != nil {
 		os.Exit(1)
 	}
+	return buildRootCommandFlags(rootCmd)
+}
+
+type rootCommandFlags struct {
+	Quiet bool
+}
+
+func buildRootCommandFlags(cmd *cobra.Command) rootCommandFlags {
+	quiet, err := cmd.Flags().GetBool("quiet")
+	if err != nil {
+		log.Fatal(err)
+	}
+	return rootCommandFlags{quiet}
 }
 
 func init() {
-	rootCmd.PersistentFlags().BoolVarP(&copy, "copy", "c", false, "copy to clipboard")
+	rootCmd.Flags().Bool("quiet", false, "disable stdout writing")
 }

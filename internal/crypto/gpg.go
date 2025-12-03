@@ -16,9 +16,6 @@ type gpg struct {
 
 // robust gpg wrapper function that enctypts arbitrary bytes for specified recipients.
 func (e *gpg) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
-	ctx, cancel := context.WithTimeout(ctx, ctxTimeoutDuration)
-	defer cancel()
-
 	// we are creating command that encrypts the arbitrary bytes, and outputs to Stdout.
 	args := []string{"--encrypt", "--quiet", "--output", "-"}
 
@@ -51,9 +48,6 @@ func (e *gpg) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 // gpg wrapper function for decryption.
 // It accepts the source of reading and it outputs the decrypted cipher as []byte
 func (e *gpg) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, ctxTimeoutDuration)
-	defer cancel()
-
 	// create the command instance for decryption.
 	cmd := exec.CommandContext(ctx, "gpg", "--quiet", "--decrypt")
 

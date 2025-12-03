@@ -1,51 +1,37 @@
 package pwvault
 
-// type InsertParams struct {
-// 	Provider crypto.Provider
-// 	Path     string
-// 	Msg      []byte
-// 	Opts     crypto.EncryptOpts
-// }
+import (
+	"bufio"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"strings"
+)
 
 func (v *Vault) Insert(name string) error {
-	// PREP:
-	// check if config exists for this name
-	// if err := fs.Mkdir(filepath.Dir(params.Path)); err != nil {
-	// 	return err
-	// }
-
-	// e := crypto.New(params.Provider)
-	// if err := e.Encrypt(params.Path, params.Msg, params.Opts); err != nil {
-	// 	return err
-	// }
-
-	// if err := os.Chmod(params.Path, 0600); err != nil {
-	// 	return err
-	// }
-
 	return nil
 }
 
-// func IsPasswordPwned(pw []byte) (bool, error) {
-// 	sum := sha1.Sum(pw)
-// 	s := hex.EncodeToString(sum[:])
+func IsPasswordPwned(sum [20]byte) (bool, error) {
+	// sum := sha1.Sum(pw)
+	s := hex.EncodeToString(sum[:])
 
-// 	prefix := strings.ToUpper(s[:5])
-// 	suffix := strings.ToUpper(s[5:])
-// 	u := fmt.Sprintf("https://api.pwnedpasswords.com/range/%s", prefix)
+	prefix := strings.ToUpper(s[:5])
+	suffix := strings.ToUpper(s[5:])
+	u := fmt.Sprintf("https://api.pwnedpasswords.com/range/%s", prefix)
 
-// 	resp, err := http.Get(u)
-// 	if err != nil {
-// 		return false, err
-// 	}
-// 	defer resp.Body.Close()
+	resp, err := http.Get(u)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
 
-// 	scanner := bufio.NewScanner(resp.Body)
-// 	for scanner.Scan() {
-// 		if strings.HasPrefix(scanner.Text(), suffix) {
-// 			return true, nil
-// 		}
-// 	}
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		if strings.HasPrefix(scanner.Text(), suffix) {
+			return true, nil
+		}
+	}
 
-// 	return false, nil
-// }
+	return false, nil
+}
