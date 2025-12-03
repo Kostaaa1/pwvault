@@ -54,22 +54,22 @@ type entryPaths struct {
 	enc  string
 }
 
-func buildEntryPaths(name string) entryPaths {
+func buildEntryPaths(name string) (*entryPaths, error) {
 	root, err := fs.PersistRootPath()
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
 	dir, file := filepath.Split(name)
 	entryDir := filepath.Join(root, dir)
 
-	return entryPaths{
+	return &entryPaths{
 		root: root,
 		dir:  entryDir,
 		name: file,
 		meta: filepath.Join(entryDir, "."+file+".meta.yaml"),
 		enc:  filepath.Join(entryDir, file+".enc"),
-	}
+	}, nil
 }
 
 func Execute() {

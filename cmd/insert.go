@@ -11,12 +11,22 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// TODO: avoid global state for flags - they make testing difficult. use cobras local flags pattern
+// TODO: Add input validation - path traversal attacks are possible, empty etry names are allowed
+// TODO: Write temp files -> rename atomically. transaction pattern - if one of 2 writes fails, it results with incosistent state.
+// TODO: add support for stdin password piping
+// Add password validation
+// TODO: fix error handling, think about the errors and stay consistent wit them.
+// TODO: add dry-run mode. print all actions that would occur for running command
+// TODO: Maybe add timeout for DEK encryptors (age, gpg)
 var (
 	multiline   bool
 	forceInsert bool
 	armor       bool
 	useMaster   bool
 	recipients  []string
+	// supress
+	quiet bool
 )
 
 func insertErrWrap(err error) error {
@@ -27,7 +37,7 @@ var insertCmd = &cobra.Command{
 	Use:   "insert",
 	Args:  cobra.MinimumNArgs(1),
 	Short: "Usage: pwvault insert [--multiline,-m] [--force,-f] entry-name",
-	RunE: func(cmd *cobra.Command, args []string) error {
+	Run: func(cmd *cobra.Command, args []string) {
 		// PREP:
 		// Get paths for the name
 		// if there is an entry with this name, ask for overwrite
@@ -39,7 +49,11 @@ var insertCmd = &cobra.Command{
 		// for each wrapper - encrypt the cipher DEK and overwrite the metadata struct
 		// create 2 files for this entry, .enc (message ciphertext) and .meta.yaml (holds base metadata nad wrappers that can decrypt it)
 		name := args[0]
-		paths := buildEntryPaths(name)
+		paths, err := buildEntryPaths(name)
+		if err != nil {
+			insertErrWrap(err)
+			return
+		}
 
 		// check if cipher file already exists
 		if _, err := os.Stat(paths.enc); !os.IsNotExist(err) && !forceInsert {
@@ -53,7 +67,8 @@ var insertCmd = &cobra.Command{
 		if len(recipients) == 0 && !useMaster {
 			md, err := fs.ReadGlobalMetadata()
 			if err != nil {
-				return insertErrWrap(err)
+				insertErrWrap(err)
+				return
 			}
 			globalMeta = md
 		}
@@ -62,41 +77,45 @@ var insertCmd = &cobra.Command{
 		plaintext, err := collectTextToEncrypt(name)
 		if err != nil {
 			fmt.Println(err)
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
 		dek, err := crypto.GenerateXChaChaKey()
 		if err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
 		// cipher text needs to be written to .enc file
 		// nonce is being used in metadata
 		nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(dek, plaintext)
 		if err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
 		metadata, err := buildMetadata(globalMeta, nonce, dek[:], paths.enc, name)
 		if err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
 		b, err := yaml.Marshal(metadata)
 		if err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
-		// TODO: this should be transactional??? what if one of write functions fails?
 		if err := fs.WriteFile(paths.meta, b); err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
 
 		if err := fs.WriteFile(paths.enc, ciphertext); err != nil {
-			return insertErrWrap(err)
+			insertErrWrap(err)
+			return
 		}
-
-		return nil
 	},
 }
 

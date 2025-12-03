@@ -50,7 +50,7 @@ func GeneratePasswordHash(pw []byte, p *KDF) (string, error) {
 
 	kdf, salt, hash, err := DecodeArgon2IDHash(encodedHash)
 	if err != nil {
-		panic(err)
+		return "", err
 	}
 	fmt.Println(hash)
 	fmt.Println(salt)

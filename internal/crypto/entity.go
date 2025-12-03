@@ -4,8 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"io"
+	"time"
 
 	"golang.org/x/crypto/chacha20poly1305"
+)
+
+var (
+	ctxTimeoutDuration = 8 * time.Second
 )
 
 type crypto interface {

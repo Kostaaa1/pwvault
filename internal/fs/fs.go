@@ -77,7 +77,6 @@ func ReadMetadata(p string) (md *crypto.Metadata, err error) {
 	return md, nil
 }
 
-// TODO: write files atomically
 func WriteFile(p string, b []byte) error {
 	if len(b) == 0 {
 		return errors.New("byte slice is empty")

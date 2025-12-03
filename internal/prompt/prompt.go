@@ -16,27 +16,41 @@ var (
 	ErrPasswordNotMatched = errors.New("error: the entered passwords do not match")
 )
 
-func readPassword(question string) []byte {
+func readPassword(question string) (pw []byte, err error) {
 	fmt.Print(question)
-	byteInput, _ := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Println("")
-	return bytes.TrimSpace(byteInput)
+	pw, err = term.ReadPassword(int(os.Stdin.Fd()))
+	if err != nil {
+		return nil, err
+	}
+	return bytes.TrimSpace(pw), nil
 }
 
 func ReadPassword(name string) ([]byte, error) {
-	pw := readPassword(fmt.Sprintf("Enter password you want to store for %s: ", name))
-	retyped := readPassword("Re-enter to confirm: ")
+	pw, err := readPassword(fmt.Sprintf("Enter password you want to store for %s: ", name))
+	if err != nil {
+		return nil, err
+	}
+	retyped, err := readPassword("Re-enter to confirm: ")
+	if err != nil {
+		return nil, err
+	}
 	if !bytes.Equal(pw, retyped) {
 		return nil, ErrPasswordNotMatched
 	}
-
 	return pw, nil
 }
 
 func ReadMasterPassword(name string) (string, error) {
-	pw := readPassword(fmt.Sprintf("Enter your master password (used to encrypt and unlock this secret) for %s: ", name))
+	pw, err := readPassword(fmt.Sprintf("Enter your master password (used to encrypt and unlock this secret) for %s: ", name))
+	if err != nil {
+		return "", err
+	}
 
-	retyped := readPassword("Re-enter master password to confirm: ")
+	retyped, err := readPassword("Re-enter master password to confirm: ")
+	if err != nil {
+		return "", err
+	}
+
 	if !bytes.Equal(pw, retyped) {
 		return "", ErrPasswordNotMatched
 	}

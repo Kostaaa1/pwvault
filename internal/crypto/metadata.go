@@ -3,6 +3,7 @@ package crypto
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"sync"
 )
@@ -17,7 +18,7 @@ type wrapper struct {
 type Metadata struct {
 	Version uint64 `json:"version" yaml:"version"`
 	// DEK nonce - decryption
-	Nonce []byte `json:"nonce" yaml:"nonce"`
+	Nonce string `json:"nonce" yaml:"nonce"`
 	// crypto algorithm that is being used for encrypting the DEK
 	Cipher string `json:"cipher" yaml:"cipher"`
 	// location of the ciphertext
@@ -29,7 +30,7 @@ type Metadata struct {
 func NewMetadata(nonce []byte, cipherTextPath string) *Metadata {
 	return &Metadata{
 		Version:        1,
-		Nonce:          nonce,
+		Nonce:          base64.RawStdEncoding.Strict().EncodeToString(nonce),
 		Cipher:         "poly305",
 		CipherTextPath: cipherTextPath,
 		Wrappers:       map[backendType]wrapper{},
@@ -67,6 +68,8 @@ func (m *Metadata) WrapAll(dek []byte) error {
 	if len(m.Wrappers) == 0 {
 		return errors.New("no wrappers configured in m.Metadata")
 	}
+
+	// Data race?
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
