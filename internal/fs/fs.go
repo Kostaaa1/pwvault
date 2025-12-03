@@ -1,7 +1,6 @@
 package fs
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -77,28 +76,30 @@ func ReadMetadata(p string) (md *crypto.Metadata, err error) {
 	return md, nil
 }
 
-func WriteFile(p string, b []byte) error {
-	if len(b) == 0 {
-		return errors.New("byte slice is empty")
-	}
-
-	// persist parent
-	if err := Mkdir(filepath.Dir(p)); err != nil {
-		return err
-	}
-
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	_, err = f.Write(b)
+func WriteFile(filename string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(filename), filepath.Base(filename)+".tmp")
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("touch: '%s'\n", p)
+	name := tmp.Name()
+	defer os.Remove(name)
+	defer tmp.Close()
+
+	if _, err := tmp.Write(data); err != nil {
+		return err
+	}
+
+	if err = tmp.Sync(); err != nil {
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	if err = os.Rename(tmp.Name(), filename); err != nil {
+		return err
+	}
+
 	return nil
 }
 

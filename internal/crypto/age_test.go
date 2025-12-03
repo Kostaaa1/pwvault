@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -58,11 +59,13 @@ func TestEncryption_Age(t *testing.T) {
 			keyfile:    keys.keyFile,
 		}
 
-		err := enc.Encrypt(t.Context(), &buffer, message)
+		ctx := context.Background()
+
+		err := enc.Encrypt(ctx, &buffer, message)
 		require.NoError(t, err)
 		require.Greater(t, len(buffer.Bytes()), 0)
 
-		decrypted, err := enc.Decrypt(t.Context(), &buffer)
+		decrypted, err := enc.Decrypt(ctx, &buffer)
 		require.NoError(t, err)
 		require.Equal(t, len(decrypted), len(message))
 		require.True(t, bytes.Equal(message, decrypted))

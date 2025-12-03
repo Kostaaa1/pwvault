@@ -48,14 +48,6 @@ func GeneratePasswordHash(pw []byte, p *KDF) (string, error) {
 
 	encodedHash := fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.Memory, p.Time, p.Threads, b64Salt, b64Hash)
 
-	kdf, salt, hash, err := DecodeArgon2IDHash(encodedHash)
-	if err != nil {
-		return "", err
-	}
-	fmt.Println(hash)
-	fmt.Println(salt)
-	fmt.Println(kdf)
-
 	return encodedHash, nil
 }
 

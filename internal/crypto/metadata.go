@@ -21,19 +21,16 @@ type Metadata struct {
 	Nonce string `json:"nonce" yaml:"nonce"`
 	// crypto algorithm that is being used for encrypting the DEK
 	Cipher string `json:"cipher" yaml:"cipher"`
-	// location of the ciphertext
-	CipherTextPath string `json:"cipher_text_path" yaml:"cipher_text_path"`
 	// wrappers that can encrypt/decrypt thekey
 	Wrappers map[backendType]wrapper `json:"wrappers" yaml:"wrappers"`
 }
 
-func NewMetadata(nonce []byte, cipherTextPath string) *Metadata {
+func NewMetadata(nonce []byte) *Metadata {
 	return &Metadata{
-		Version:        1,
-		Nonce:          base64.RawStdEncoding.Strict().EncodeToString(nonce),
-		Cipher:         "poly305",
-		CipherTextPath: cipherTextPath,
-		Wrappers:       map[backendType]wrapper{},
+		Version:  1,
+		Nonce:    base64.RawStdEncoding.Strict().EncodeToString(nonce),
+		Cipher:   "xchacha20-poly1305",
+		Wrappers: map[backendType]wrapper{},
 	}
 }
 
@@ -70,7 +67,6 @@ func (m *Metadata) WrapAll(dek []byte) error {
 	}
 
 	// Data race?
-
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

@@ -26,32 +26,32 @@ type insertCommandFlags struct {
 	copy       bool
 }
 
-func getInsertCommandFlags(cmd *cobra.Command) insertCommandFlags {
+func getInsertCommandFlags(cmd *cobra.Command) (*insertCommandFlags, error) {
 	recipients, err := cmd.Flags().GetStringArray("recipients")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	master, err := cmd.Flags().GetBool("master")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	echo, err := cmd.Flags().GetBool("echo")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	multiline, err := cmd.Flags().GetBool("multiline")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	armor, err := cmd.Flags().GetBool("armor")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	copy, err := cmd.Flags().GetBool("copy")
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
-	return insertCommandFlags{
+	return &insertCommandFlags{
 		recipients,
 		multiline,
 		master,
@@ -59,7 +59,7 @@ func getInsertCommandFlags(cmd *cobra.Command) insertCommandFlags {
 		echo,
 		force,
 		copy,
-	}
+	}, nil
 }
 
 var (
@@ -67,7 +67,7 @@ var (
 )
 
 // [DONE] TODO: avoid global state for flags - they make testing difficult. use cobras local flags pattern
-// TODO: Write temp files -> rename atomically. transaction pattern - if one of 2 writes fails, it results with incosistent state.
+// [DONE] TODO: Write temp files -> rename atomically. transaction pattern - if one of 2 writes fails, it results with incosistent state.
 // TODO: Add input validation - path traversal attacks are possible, empty etry names are allowed
 // [DONE] TODO: add support for stdin password piping
 // Add password validation. some simple rules at first
@@ -91,12 +91,16 @@ var insertCmd = &cobra.Command{
 		// for each wrapper - encrypt the cipher DEK and overwrite the metadata struct
 		// create 2 files for this entry, .enc (message ciphertext) and .meta.yaml (holds base metadata nad wrappers that can decrypt it)
 
-		f := getInsertCommandFlags(cmd)
+		f, err := getInsertCommandFlags(cmd)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
 		name := args[0]
 
 		paths, err := buildPathsForEntry(name)
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
 
@@ -105,22 +109,20 @@ var insertCmd = &cobra.Command{
 		if len(f.recipients) == 0 && !f.master {
 			if globalMeta, err = fs.ReadGlobalMetadata(); err != nil {
 				if os.IsNotExist(err) {
-					log.Print(errNoRecipients)
+					log.Println(errNoRecipients)
 					return
 				}
-				log.Print(err)
+				log.Println(err)
 				return
 			}
 		}
 
 		// get the plaintext data to encrypt
-		plaintext, err := collectTextToEncrypt(name)
+		plaintext, err := collectTextToEncrypt(name, f.multiline)
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
-
-		fmt.Println(string(plaintext))
 
 		// check if cipher file already exists
 		if _, err := os.Stat(paths.enc); !os.IsNotExist(err) && !f.force {
@@ -136,7 +138,7 @@ var insertCmd = &cobra.Command{
 
 		dek, err := crypto.GenerateXChaChaKey()
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
 
@@ -144,64 +146,32 @@ var insertCmd = &cobra.Command{
 		// nonce is being used in metadata
 		nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(dek, plaintext)
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
 
-		metadata, err := buildMetadata(globalMeta, f.recipients, f.master, nonce, dek[:], paths.enc, name)
+		metadata, err := buildMetadata(globalMeta, f.recipients, f.master, nonce, dek[:], name)
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
 
 		// implement different serializers for metadata - gob, cbor
-		b, err := yaml.Marshal(metadata)
+		yamlMetadata, err := yaml.Marshal(metadata)
 		if err != nil {
-			log.Print(err)
+			log.Println(err)
 			return
 		}
 
-		if err := atomicInsert(paths.meta, paths.enc, b, ciphertext); err != nil {
-			log.Print(err)
+		if err := fs.WriteFile(paths.meta, yamlMetadata); err != nil {
+			log.Println(err)
+			return
+		}
+		if err := fs.WriteFile(paths.enc, ciphertext); err != nil {
+			log.Println(err)
 			return
 		}
 	},
-}
-
-func atomicInsert(metaPath, encPath string, metadata, encData []byte) error {
-	metaTmp, err := os.CreateTemp("", "insert.meta.yaml")
-	if err != nil {
-		return err
-	}
-	_, err = metaTmp.Write(metadata)
-	if err != nil {
-		return err
-	}
-
-	encTmp, err := os.CreateTemp("", "insert.enc")
-	if err != nil {
-		return err
-	}
-	_, err = metaTmp.Write(encData)
-	if err != nil {
-		return err
-	}
-
-	defer func() {
-		os.Remove(metaTmp.Name())
-		os.Remove(encTmp.Name())
-	}()
-
-	fmt.Println(metaPath, encPath)
-
-	if err := os.Rename(metaTmp.Name(), metaPath); err != nil {
-		return err
-	}
-	if err := os.Rename(encTmp.Name(), encPath); err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // refactor
@@ -211,10 +181,9 @@ func buildMetadata(
 	master bool,
 	nonce []byte,
 	dek []byte,
-	encPath string,
 	name string,
 ) (md *crypto.Metadata, err error) {
-	metadata := crypto.NewMetadata(nonce, encPath)
+	metadata := crypto.NewMetadata(nonce)
 	if globalMeta != nil {
 		metadata.SetWrappers(globalMeta.Wrappers)
 	}
@@ -251,7 +220,7 @@ func buildMetadata(
 	return metadata, nil
 }
 
-func collectTextToEncrypt(name string) ([]byte, error) {
+func collectTextToEncrypt(name string, multiline bool) ([]byte, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		b, err := io.ReadAll(os.Stdin)
 		if err != nil {
@@ -262,7 +231,7 @@ func collectTextToEncrypt(name string) ([]byte, error) {
 		}
 	}
 
-	if false {
+	if multiline {
 		return prompt.Multiline(name)
 	}
 
