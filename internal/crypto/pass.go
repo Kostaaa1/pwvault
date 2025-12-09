@@ -24,7 +24,6 @@ var (
 	ErrIncompatibleVersion = errors.New("incompatible version of argon2")
 )
 
-// hardcoded params for argon2id taken from OWASP
 func Argon2Params() KDF {
 	return KDF{
 		Memory:  64 * 1024,

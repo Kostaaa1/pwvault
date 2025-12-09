@@ -3,51 +3,38 @@ package crypto
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"sync"
 )
 
-type wrapper struct {
-	// cipher that can be read by recipients
-	CipherKey string `json:"cipher_key" yaml:"cipher_key"`
-	// asymmetric public keys or encoded argon2id kdf params with salt
-	Recipients []string `json:"recipients" yaml:"recipients"`
+type Wrapper struct {
+	CipherKey []byte `yaml:"cipher_key"`
+	// recipient can be: age/gpg or argon2id encoded hash
+	Recipients []string `yaml:"recipients"`
 }
 
-type Metadata struct {
-	Version uint64 `json:"version" yaml:"version"`
-	// DEK nonce - decryption
-	Nonce string `json:"nonce" yaml:"nonce"`
-	// crypto algorithm that is being used for encrypting the DEK
-	Cipher string `json:"cipher" yaml:"cipher"`
-	// wrappers that can encrypt/decrypt thekey
-	Wrappers map[backendType]wrapper `json:"wrappers" yaml:"wrappers"`
+type Entry struct {
+	Name       string                  `yaml:"name"`
+	Version    uint64                  `yaml:"version"`
+	Nonce      []byte                  `yaml:"nonce"`
+	CipherText []byte                  `yaml:"cipher_text"`
+	Wrappers   map[backendType]Wrapper `yaml:"wrappers"`
 }
 
-func NewMetadata(nonce []byte) *Metadata {
-	return &Metadata{
-		Version:  1,
-		Nonce:    base64.RawStdEncoding.Strict().EncodeToString(nonce),
-		Cipher:   "xchacha20-poly1305",
-		Wrappers: map[backendType]wrapper{},
-	}
-}
-
-func (m *Metadata) SetWrappers(w map[backendType]wrapper) {
+func (m *Entry) SetWrappers(w map[backendType]Wrapper) {
 	m.Wrappers = w
 }
 
 // Recipient will be recognized as pass if recipient is nil or empty string
 // Age recipients starts with age prefix
 // GPG keys are h
-func (m *Metadata) AddRecipient(t backendType, rec string) {
+func (m *Entry) AddRecipient(t backendType, rec string) {
 	w := m.Wrappers[t]
 	w.Recipients = append(w.Recipients, rec)
 	m.Wrappers[t] = w
 }
 
-func (m *Metadata) work(ctx context.Context, t backendType, dek []byte) error {
+func (m *Entry) encryptEntryKey(ctx context.Context, t backendType, dek []byte) error {
 	w := m.Wrappers[t]
 	enc := t.dekEncryptor(w.Recipients)
 
@@ -56,12 +43,12 @@ func (m *Metadata) work(ctx context.Context, t backendType, dek []byte) error {
 		return err
 	}
 
-	w.CipherKey = buf.String()
+	w.CipherKey = buf.Bytes()
 	m.Wrappers[t] = w
 	return nil
 }
 
-func (m *Metadata) WrapAll(dek []byte) error {
+func (m *Entry) WrapAll(dek []byte) error {
 	if len(m.Wrappers) == 0 {
 		return errors.New("no wrappers configured in m.Metadata")
 	}
@@ -74,7 +61,6 @@ func (m *Metadata) WrapAll(dek []byte) error {
 	errCh := make(chan error, 1)
 
 	// TODO: collect all errors
-
 	for t := range m.Wrappers {
 		t := t
 
@@ -88,7 +74,7 @@ func (m *Metadata) WrapAll(dek []byte) error {
 			default:
 			}
 
-			if err := m.work(ctx, t, dek); err != nil {
+			if err := m.encryptEntryKey(ctx, t, dek); err != nil {
 				select {
 				case errCh <- err:
 					cancel()

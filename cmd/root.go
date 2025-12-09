@@ -50,11 +50,9 @@ type entryPaths struct {
 	root string
 	dir  string
 	name string
-	meta string
-	enc  string
 }
 
-func buildPathsForEntry(name string) (*entryPaths, error) {
+func pathsForEntry(name string) (*entryPaths, error) {
 	root, err := fs.PersistRootPath()
 	if err != nil {
 		return nil, err
@@ -65,8 +63,8 @@ func buildPathsForEntry(name string) (*entryPaths, error) {
 		root: root,
 		dir:  entryDir,
 		name: file,
-		meta: filepath.Join(entryDir, "."+file+".meta.yaml"),
-		enc:  filepath.Join(entryDir, file+".enc"),
+		// meta: filepath.Join(entryDir, "."+file+".meta.yaml"),
+		// enc:  filepath.Join(entryDir, file+".enc"),
 	}, nil
 }
 

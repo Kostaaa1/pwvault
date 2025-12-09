@@ -5,15 +5,6 @@ import (
 	"strings"
 )
 
-// type wrapperType int
-
-// const (
-// 	TypeGPG wrapperType = iota
-// 	TypeAge
-// 	TypePass
-// 	typeCount
-// )
-
 type backendType string
 
 const (
