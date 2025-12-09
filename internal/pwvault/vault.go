@@ -6,18 +6,19 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/Kostaaa1/pass/internal/crypto"
 )
 
 type StorageRepository interface {
-	Put(name string) error
+	Insert(entry *crypto.Entry) error
 	Get(name string) error
 	Remove(name string) error
 }
 
 type Vault struct {
-	// config  *crypto.Entry
 	storage StorageRepository
-	OnExist func() (bool, error)
+	OnExist func(name string) bool
 }
 
 func IsPasswordPwned(sum [20]byte) (bool, error) {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/prompt"
+	"github.com/Kostaaa1/pass/internal/pwvault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -86,15 +87,32 @@ var insertCmd = &cobra.Command{
 
 		name := args[0]
 
-		paths, err := pathsForEntry(name)
+		// get the plaintext data to encrypt
+		plaintext, err := collectTextToEncrypt(name, flags.multiline)
 		if err != nil {
 			log.Println(err)
 			return
 		}
 
-		// get the plaintext data to encrypt
-		plaintext, err := collectTextToEncrypt(name, flags.multiline)
-		if err != nil {
+		vault := pwvault.Vault{
+			OnExist: func(name string) bool {
+				question := fmt.Sprintf("Entry %s already exists. Overwrite?", name)
+				answer, err := prompt.Confirm(question)
+				if err == nil && answer {
+					return true
+				}
+				return false
+			},
+		}
+
+		// this will be moved to storage
+		// paths, err := pathsForEntry(name)
+		// if err != nil {
+		// 	log.Println(err)
+		// 	return
+		// }
+
+		if err := vault.Insert(name, plaintext, flags.recipients); err != nil {
 			log.Println(err)
 			return
 		}
@@ -129,7 +147,6 @@ var insertCmd = &cobra.Command{
 		// 	log.Println(err)
 		// 	return
 		// }
-
 		// nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(dek, plaintext)
 		// if err != nil {
 		// 	log.Println(err)

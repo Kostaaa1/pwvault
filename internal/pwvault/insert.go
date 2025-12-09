@@ -8,7 +8,14 @@ func (v *Vault) Insert(name string, data []byte, recipients []string) error {
 	// get the entry/check if it exists.
 	// if found the entry
 	// 	- ask to overwrite (OnExist)
-	//  - use its version, use wrappers if recipients param is emptry slice of strings
+	//  - use its version, use its wrappers if recipients param is emptry slice of strings
+	//  - if not wrappers, abort and return error
+	// then
+	// 	- get AEAD (symmetric) key, and use it to encrypt the data param - retrieve cipher text
+	// 	- use wrappers to encrypt the key, overwrite the entry
+	//  - cipher text needs to be serialized - use either MessagePack/CBOR/or custom binary file format
+	//  - use storage from pwvault, and insert the entry
+	// - zero-out nonce, key, ciphertext etc.
 
 	key, err := crypto.GenerateXChaChaKey()
 	if err != nil {
@@ -33,7 +40,7 @@ func (v *Vault) Insert(name string, data []byte, recipients []string) error {
 
 	// serialize the struct - MessagePack/CBOR
 
-	// store cipher in storage
+	// store entry in storage
 
 	return nil
 }
@@ -44,7 +51,7 @@ func buildMetadata(
 	recipients []string,
 	nonce []byte,
 	ciphertext []byte,
-	dek []byte,
+	key []byte,
 	name string,
 	passphraseHash string,
 ) (md *crypto.Entry, err error) {
@@ -70,7 +77,7 @@ func buildMetadata(
 		metadata.AddRecipient("passphrase", passphraseHash)
 	}
 
-	if err := metadata.WrapAll(dek); err != nil {
+	if err := metadata.WrapAll(key); err != nil {
 		return nil, err
 	}
 
