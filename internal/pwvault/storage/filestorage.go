@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -42,17 +41,21 @@ func (s *fileStorage) buildEntryPath(name string, ext string) string {
 	return filepath.Join(s.root, name+ext)
 }
 
-func (s *fileStorage) Insert(e *pwvault.Entry) (err error) {
-	codec := new(YAMLCodec)
-	fullpath := s.buildEntryPath(e.Name, codec.FileExt())
-	fmt.Println("INSERTING: ", fullpath)
+func (fs *fileStorage) Insert(e *pwvault.Entry) (err error) {
+	fullpath := fs.buildEntryPath(e.Name, fs.codec.FileExt())
+	dir := filepath.Dir(fullpath)
+
+	if _, err := os.Stat(dir); err != nil && os.IsNotExist(err) {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return err
+		}
+	}
 
 	f, err := os.OpenFile(fullpath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return err
 	}
 
-	// should delete the file if encoding fails
 	defer func() {
 		f.Close()
 		if err != nil {
@@ -60,12 +63,11 @@ func (s *fileStorage) Insert(e *pwvault.Entry) (err error) {
 		}
 	}()
 
-	return codec.Encode(f, e)
+	return fs.codec.Encode(f, e)
 }
 
-func (s *fileStorage) Get(name string) (*pwvault.Entry, error) {
-	codec := new(YAMLCodec)
-	fullpath := s.buildEntryPath(name, codec.FileExt())
+func (fs *fileStorage) Get(name string) (*pwvault.Entry, error) {
+	fullpath := fs.buildEntryPath(name, fs.codec.FileExt())
 
 	f, err := os.Open(fullpath)
 	if err != nil {
@@ -75,7 +77,7 @@ func (s *fileStorage) Get(name string) (*pwvault.Entry, error) {
 
 	entry := new(pwvault.Entry)
 
-	if err := codec.Decode(f, &entry); err != nil {
+	if err := fs.codec.Decode(f, &entry); err != nil {
 		return nil, err
 	}
 

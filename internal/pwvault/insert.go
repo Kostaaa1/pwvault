@@ -2,7 +2,7 @@ package pwvault
 
 import (
 	"errors"
-	"log"
+	"os"
 
 	"github.com/Kostaaa1/pass/internal/pwvault/crypto"
 )
@@ -18,7 +18,7 @@ import (
 //   - use wrappers to encrypt the key, overwrite the entry
 //   - cipher text needs to be serialized - use either MessagePack/CBOR/or custom binary file format
 //   - use storage from pwvault, and insert the entry
-//   - zero-out nonce, key, ciphertext etc.
+//   - TODO: zero-out nonce, key, ciphertext etc.
 func (v *Vault) Insert(
 	name string,
 	plaintext []byte,
@@ -26,9 +26,12 @@ func (v *Vault) Insert(
 	pwHash string,
 ) error {
 	oldEntry, err := v.Storage.Get(name)
-	if err != nil {
-		log.Println("not found old entry")
-		// return err
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	if oldEntry != nil && v.OnExist(name) {
+		return nil
 	}
 
 	dek, err := crypto.GenerateXChaChaKey()
