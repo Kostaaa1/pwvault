@@ -24,6 +24,16 @@ var (
 	ErrIncompatibleVersion = errors.New("incompatible version of argon2")
 )
 
+type Passphrase struct{}
+
+func (pp *Passphrase) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
+	return nil
+}
+
+func (p *Passphrase) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
+	return nil, nil
+}
+
 func Argon2Params() KDF {
 	return KDF{
 		Memory:  64 * 1024,
@@ -86,14 +96,4 @@ func DecodeArgon2IDHash(encodedHash string) (kdf *KDF, salt []byte, hash []byte,
 	kdf.KeyLen = uint32(len(hash))
 
 	return kdf, salt, hash, nil
-}
-
-type passphrase struct{}
-
-func (pp *passphrase) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
-	return nil
-}
-
-func (p *passphrase) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
-	return nil, nil
 }

@@ -1,17 +1,10 @@
 package crypto
 
 import (
-	"context"
 	"crypto/rand"
-	"io"
 
 	"golang.org/x/crypto/chacha20poly1305"
 )
-
-type crypto interface {
-	Encrypt(ctx context.Context, w io.Writer, msg []byte) error
-	Decrypt(ctx context.Context, r io.Reader) ([]byte, error)
-}
 
 func EncryptXChaCha20Poly1305(key [chacha20poly1305.KeySize]byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
 	aead, err := chacha20poly1305.NewX(key[:])

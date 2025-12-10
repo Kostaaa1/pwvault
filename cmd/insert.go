@@ -8,9 +8,10 @@ import (
 	"log"
 	"os"
 
-	"github.com/Kostaaa1/pass/internal/crypto"
 	"github.com/Kostaaa1/pass/internal/prompt"
 	"github.com/Kostaaa1/pass/internal/pwvault"
+	"github.com/Kostaaa1/pass/internal/pwvault/crypto"
+	"github.com/Kostaaa1/pass/internal/pwvault/storage"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -73,7 +74,6 @@ var (
 // TODO: fix error handling, think about the errors and stay consistent wit them.
 // TODO: add dry-run mode. print all actions that would occur for running command
 // TODO: Maybe add timeout for DEK encryptors (age, gpg)
-
 var insertCmd = &cobra.Command{
 	Use:   "insert",
 	Args:  cobra.MinimumNArgs(1),
@@ -81,7 +81,7 @@ var insertCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		flags, err := getInsertCommandFlags(cmd)
 		if err != nil {
-			fmt.Println(err)
+			log.Println(err)
 			return
 		}
 
@@ -94,77 +94,36 @@ var insertCmd = &cobra.Command{
 			return
 		}
 
-		vault := pwvault.Vault{
-			OnExist: func(name string) bool {
-				question := fmt.Sprintf("Entry %s already exists. Overwrite?", name)
-				answer, err := prompt.Confirm(question)
-				if err == nil && answer {
-					return true
-				}
-				return false
-			},
-		}
-
-		// this will be moved to storage
-		// paths, err := pathsForEntry(name)
-		// if err != nil {
-		// 	log.Println(err)
-		// 	return
-		// }
-
-		if err := vault.Insert(name, plaintext, flags.recipients); err != nil {
+		c := new(storage.YAMLCodec)
+		st, err := storage.NewFileStorage(c)
+		if err != nil {
 			log.Println(err)
 			return
 		}
 
-		// if no flag recipients (master, recipients), read metadata from root (which must not be deleted)
-		// var globalMeta *crypto.Metadata
-		// if len(f.recipients) == 0 && !f.master {
-		// 	if globalMeta, err = fs.ReadGlobalMetadata(); err != nil {
-		// 		if os.IsNotExist(err) {
-		// 			log.Println(errNoRecipients)
-		// 			return
-		// 		}
-		// 		log.Println(err)
-		// 		return
-		// 	}
-		// }
+		vault := pwvault.Vault{
+			Storage: st,
+			OnExist: func(name string) bool {
+				question := fmt.Sprintf("Entry %s already exists. Overwrite?", name)
+				answer, err := prompt.Confirm(question)
+				return err == nil && answer
+			},
+		}
 
-		// check if cipher file already exists
-		// if _, err := os.Stat(paths.enc); !os.IsNotExist(err) && !f.force {
-		// 	answer, err := prompt.Confirm(fmt.Sprintf("Entry %s already exists. Overwrite?", name))
-		// 	if err != nil {
-		// 		log.Println(err)
-		// 		return
-		// 	}
-		// 	if !answer {
-		// 		return
-		// 	}
-		// }
+		pwHash := ""
+		if flags.master {
+			pwHash, err = promptForMasterPassword(name)
+			if err != nil {
+				log.Println(err)
+				return
+			}
+		}
 
-		// dek, err := crypto.GenerateXChaChaKey()
-		// if err != nil {
-		// 	log.Println(err)
-		// 	return
-		// }
-		// nonce, ciphertext, err := crypto.EncryptXChaCha20Poly1305(dek, plaintext)
-		// if err != nil {
-		// 	log.Println(err)
-		// 	return
-		// }
-
-		// metadata, err := buildMetadata(globalMeta, f.recipients, f.master, nonce, dek[:], name)
-		// if err != nil {
-		// 	log.Println(err)
-		// 	return
-		// }
-
-		// implement different serializers for metadata - gob, cbor
-		// yamlMetadata, err := yaml.Marshal(metadata)
-		// if err != nil {
-		// 	log.Println(err)
-		// 	return
-		// }
+		err = vault.Insert(name, plaintext, flags.recipients, pwHash)
+		if err != nil {
+			log.Println(err)
+			return
+		}
 	},
 }
 

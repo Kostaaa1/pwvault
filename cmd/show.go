@@ -12,6 +12,8 @@ var showCmd = &cobra.Command{
 	Short: "show the password for specific entry name",
 	Run: func(cmd *cobra.Command, args []string) {
 		// name := args[0]
+		// vault := &pwvault.Vault{}
+		// vault.Insert()
 
 		// data, err := prepareVault(nil)
 		// if err != nil {

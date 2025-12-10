@@ -8,13 +8,17 @@ import (
 	"os/exec"
 )
 
-type age struct {
+type Age struct {
 	recipients []string
 	armor      bool
 	keyfile    string
 }
 
-func (a *age) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
+func NewAgeEncryptor(keyfile string, recipients []string, armor bool) *Age {
+	return &Age{recipients, armor, keyfile}
+}
+
+func (a *Age) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	// age [--encrypt] (-r RECIPIENT | -R PATH)... [--armor] [-o OUTPUT] [INPUT]
 	// age [--encrypt] --passphrase [--armor] [-o OUTPUT] [INPUT]
 	args := []string{"--encrypt"}
@@ -45,7 +49,7 @@ func (a *age) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	return nil
 }
 
-func (a *age) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
+func (a *Age) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
 	// age --decrypt [-i PATH]... [-o OUTPUT] [INPUT]
 	cmd := exec.CommandContext(ctx, "age", "--decrypt", "-i", a.keyfile, "-o", "-")
 

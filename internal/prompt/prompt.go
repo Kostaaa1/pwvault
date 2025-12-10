@@ -46,11 +46,12 @@ func readPassword(question string) (pw []byte, err error) {
 		defer in.Close()
 	}
 
-	fmt.Println(question)
+	fmt.Print(question)
 	pw, err = term.ReadPassword(int(in.Fd()))
 	if err != nil {
 		return nil, err
 	}
+	fmt.Println("")
 
 	return bytes.TrimSpace(pw), nil
 }
@@ -60,13 +61,16 @@ func ReadPassword(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	retyped, err := readPassword("Re-enter to confirm: ")
 	if err != nil {
 		return nil, err
 	}
+
 	if !bytes.Equal(pw, retyped) {
 		return nil, ErrPasswordNotMatched
 	}
+
 	return pw, nil
 }
 

@@ -13,6 +13,30 @@ type batch struct {
 	writeFailed bool
 }
 
+func WriteAtomicFile(fullpath string, data []byte, mode os.FileMode) (err error) {
+	if _, err := os.Stat(fullpath); err != nil {
+		return err
+	}
+
+	f, err := os.CreateTemp(filepath.Dir(fullpath), filepath.Base(fullpath)+".tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+
+	if _, err = f.Write(data); err != nil {
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+
+	return os.Rename(f.Name(), fullpath)
+}
+
 func NewAtomicWriter() *batch {
 	return &batch{}
 }

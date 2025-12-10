@@ -6,9 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/Kostaaa1/pass/internal/crypto"
-	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -46,34 +43,6 @@ func PersistRootPath() (string, error) {
 	}
 
 	return root, nil
-}
-
-func ReadGlobalMetadata() (md *crypto.Metadata, err error) {
-	root, err := RootPath()
-	if err != nil {
-		return nil, err
-	}
-
-	md, err = ReadMetadata(filepath.Join(root, globalMetadataName))
-	if err != nil {
-		return nil, err
-	}
-
-	return md, nil
-}
-
-func ReadMetadata(p string) (md *crypto.Metadata, err error) {
-	f, err := os.Open(p)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	if err := yaml.NewDecoder(f).Decode(&md); err != nil {
-		return nil, err
-	}
-
-	return md, nil
 }
 
 func WriteFile(filename string, data []byte) error {

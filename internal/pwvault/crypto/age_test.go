@@ -54,7 +54,7 @@ func TestEncryption_Age(t *testing.T) {
 		message := []byte("Hello, world")
 		var buffer bytes.Buffer
 
-		enc := age{
+		enc := Age{
 			recipients: []string{keys.recipient},
 			keyfile:    keys.keyFile,
 		}

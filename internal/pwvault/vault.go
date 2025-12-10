@@ -6,18 +6,16 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-
-	"github.com/Kostaaa1/pass/internal/crypto"
 )
 
 type StorageRepository interface {
-	Insert(entry *crypto.Entry) error
-	Get(name string) error
-	Remove(name string) error
+	Insert(entry *Entry) error
+	Get(name string) (*Entry, error)
+	// Remove(name string) error
 }
 
 type Vault struct {
-	storage StorageRepository
+	Storage StorageRepository
 	OnExist func(name string) bool
 }
 

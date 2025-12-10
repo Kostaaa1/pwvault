@@ -14,6 +14,10 @@ type gpg struct {
 	armor      bool
 }
 
+func NewGPGEncryptor(recipients []string, armor bool) *gpg {
+	return &gpg{recipients, armor}
+}
+
 // robust gpg wrapper function that enctypts arbitrary bytes for specified recipients.
 func (e *gpg) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	// we are creating command that encrypts the arbitrary bytes, and outputs to Stdout.
