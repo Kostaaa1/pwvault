@@ -1,39 +1,39 @@
 package storage
 
 import (
-	"io"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/Kostaaa1/pass/internal/fs"
 	"github.com/Kostaaa1/pass/internal/pwvault"
-	"gopkg.in/yaml.v3"
 )
-
-type Codec interface {
-	Encode(w io.Writer, v interface{}) error
-	Decode(r io.Reader, v interface{}) error
-	FileExt() string
-}
-
-type YAMLCodec struct{}
-
-func (c *YAMLCodec) Encode(w io.Writer, v interface{}) error { return yaml.NewEncoder(w).Encode(v) }
-func (c *YAMLCodec) Decode(r io.Reader, v interface{}) error { return yaml.NewDecoder(r).Decode(v) }
-func (c *YAMLCodec) FileExt() string                         { return ".yaml" }
 
 type fileStorage struct {
 	root  string
-	codec Codec
+	codec codecInterface
 	// how will serializer be detected? should i have global config?
-	// serializer - serialize Entry
 }
 
-func NewFileStorage(codec Codec) (*fileStorage, error) {
+func NewFileStorage(ct codecType) (*fileStorage, error) {
 	root, err := fs.RootPath()
 	if err != nil {
 		return nil, err
 	}
+
+	var codec codecInterface
+
+	switch ct {
+	case CodecJSON:
+		codec = new(jsonCodec)
+	case CodecYAML:
+		codec = new(yamlCodec)
+	case CodecBinary:
+	default:
+		return nil, errors.New("invalid codec type")
+	}
+
 	return &fileStorage{root, codec}, nil
 }
 
@@ -68,6 +68,7 @@ func (fs *fileStorage) Insert(e *pwvault.Entry) (err error) {
 
 func (fs *fileStorage) Get(name string) (*pwvault.Entry, error) {
 	fullpath := fs.buildEntryPath(name, fs.codec.FileExt())
+	fmt.Println(fullpath)
 
 	f, err := os.Open(fullpath)
 	if err != nil {

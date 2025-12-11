@@ -24,9 +24,9 @@ func (e *gpg) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
 	args := []string{"--encrypt", "--quiet", "--output", "-"}
 
 	// armor the output if its provided
-	if e.armor {
-		args = append(args, "--armor")
-	}
+	// if e.armor {
+	// 	args = append(args, "--armor")
+	// }
 
 	// Iterate over recipients, add them to commend. These recipients will be able to decrypt the message with their private key pair
 	for _, rec := range e.recipients {

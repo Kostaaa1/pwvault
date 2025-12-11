@@ -14,9 +14,14 @@ type StorageRepository interface {
 	// Remove(name string) error
 }
 
-type Vault struct {
-	Storage StorageRepository
-	OnExist func(name string) bool
+type vault struct {
+	storage StorageRepository
+}
+
+func New(storage StorageRepository) *vault {
+	return &vault{
+		storage: storage,
+	}
 }
 
 func IsPasswordPwned(sum [20]byte) (bool, error) {

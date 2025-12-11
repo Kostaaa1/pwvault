@@ -75,3 +75,40 @@ func (e *Entry) WrapAll(dek []byte) error {
 
 	return nil
 }
+
+// create new entry, user oldEntry wrappers if provided, otherwise use recipients and pwHash to build the Wrappers. Errors are being returned if entry has 0 Wrappers, or if recipient couldn't be discovered by entry.AddRecipients()
+func newEntry(
+	oldEntry *Entry,
+	name string,
+	nonce,
+	ciphertext []byte,
+	recipients []string,
+	pwHash string,
+) (*Entry, error) {
+	version := uint64(1)
+	if oldEntry != nil {
+		version = oldEntry.Version + 1
+	}
+
+	entry := &Entry{
+		Version:    version,
+		Name:       name,
+		Nonce:      nonce,
+		CipherText: ciphertext,
+		Wrappers:   make(map[backendType]Wrapper),
+	}
+
+	if oldEntry != nil && len(recipients) == 0 {
+		entry.SetWrappers(oldEntry.Wrappers)
+	} else {
+		if err := entry.AddRecipients(recipients, pwHash); err != nil {
+			return nil, err
+		}
+	}
+
+	if len(entry.Wrappers) == 0 {
+		return nil, errors.New("wrappers are empty - ")
+	}
+
+	return entry, nil
+}

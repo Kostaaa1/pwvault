@@ -1,7 +1,9 @@
 package pwvault
 
 import (
-	"errors"
+	"bytes"
+	"context"
+	"fmt"
 	"os"
 
 	"github.com/Kostaaa1/pass/internal/pwvault/crypto"
@@ -19,18 +21,20 @@ import (
 //   - cipher text needs to be serialized - use either MessagePack/CBOR/or custom binary file format
 //   - use storage from pwvault, and insert the entry
 //   - TODO: zero-out nonce, key, ciphertext etc.
-func (v *Vault) Insert(
+func (v *vault) Insert(
 	name string,
 	plaintext []byte,
 	recipients []string,
 	pwHash string,
+	onExist func(name string) bool,
 ) error {
-	oldEntry, err := v.Storage.Get(name)
+	oldEntry, err := v.storage.Get(name)
 	if err != nil && !os.IsNotExist(err) {
+		fmt.Println(err)
 		return err
 	}
 
-	if oldEntry != nil && v.OnExist(name) {
+	if oldEntry != nil && !onExist(name) {
 		return nil
 	}
 
@@ -54,47 +58,24 @@ func (v *Vault) Insert(
 	}
 
 	// store entry in storage
-	return v.Storage.Insert(entry)
+	return v.storage.Insert(entry)
 }
 
-// create new entry, user oldEntry wrappers if provided, otherwise use recipients and pwHash to build the Wrappers. Errors are being returned if entry has 0 Wrappers, or if recipient couldn't be discovered by entry.AddRecipients()
-func newEntry(
-	oldEntry *Entry,
-	name string,
-	nonce,
-	ciphertext []byte,
-	recipients []string,
-	pwHash string,
-) (*Entry, error) {
-	version := uint64(1)
-	if oldEntry != nil {
-		version = oldEntry.Version + 1
+func (v *vault) Get(name string) ([]byte, error) {
+	entry, err := v.storage.Get(name)
+	if err != nil {
+		return nil, err
 	}
 
-	entry := &Entry{
-		Version:    version,
-		Name:       name,
-		Nonce:      nonce,
-		CipherText: ciphertext,
-		Wrappers:   make(map[backendType]Wrapper),
+	// TODO: how to detect the wrapper that user should be using using?
+	typ := typeGPG
+	wrapper := entry.Wrappers[typ]
+	enc := typeGPG.encryptor(wrapper.Recipients)
+	buf := bytes.NewBuffer(wrapper.CipherKey)
+	key, err := enc.Decrypt(context.Background(), buf)
+	if err != nil {
+		return nil, err
 	}
 
-	if oldEntry != nil && len(recipients) == 0 {
-		entry.SetWrappers(oldEntry.Wrappers)
-	} else {
-		if err := entry.AddRecipients(recipients, pwHash); err != nil {
-			return nil, err
-		}
-	}
-
-	if len(entry.Wrappers) == 0 {
-		return nil, errors.New("wrappers are empty - ")
-	}
-
-	return entry, nil
-}
-
-func (v *Vault) Read(name string) {
-	// get entry data
-	// v.storage.Get()
+	return crypto.DecryptXChaChaPoly1305(key, entry.Nonce, entry.CipherText)
 }

@@ -4,6 +4,11 @@ Copyright © 2025 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"fmt"
+	"log"
+
+	"github.com/Kostaaa1/pass/internal/pwvault"
+	"github.com/Kostaaa1/pass/internal/pwvault/storage"
 	"github.com/spf13/cobra"
 )
 
@@ -11,9 +16,23 @@ var showCmd = &cobra.Command{
 	Use:   "show",
 	Short: "show the password for specific entry name",
 	Run: func(cmd *cobra.Command, args []string) {
-		// name := args[0]
-		// vault := &pwvault.Vault{}
-		// vault.Insert()
+		name := args[0]
+
+		storage, err := storage.NewFileStorage(storage.CodecJSON)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		vault := pwvault.New(storage)
+
+		entry, err := vault.Get(name)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		fmt.Println(entry)
 
 		// data, err := prepareVault(nil)
 		// if err != nil {

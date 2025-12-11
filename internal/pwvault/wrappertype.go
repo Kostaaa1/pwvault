@@ -21,7 +21,7 @@ func (t backendType) encryptor(recipients []string) encryptor {
 	case typeAge:
 		// e = crypto.NewAgeEncryptor(recipients, "", true)
 	case typeGPG:
-		e = crypto.NewGPGEncryptor(recipients, true)
+		e = crypto.NewGPGEncryptor(recipients, false)
 	case typePass:
 		// e = &Passphrase{}
 	}

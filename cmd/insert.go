@@ -94,21 +94,12 @@ var insertCmd = &cobra.Command{
 			return
 		}
 
-		c := new(storage.YAMLCodec)
-		st, err := storage.NewFileStorage(c)
+		storage, err := storage.NewFileStorage(storage.CodecJSON)
 		if err != nil {
 			log.Println(err)
 			return
 		}
-
-		vault := pwvault.Vault{
-			Storage: st,
-			OnExist: func(name string) bool {
-				question := fmt.Sprintf("Entry %s already exists. Overwrite?", name)
-				answer, err := prompt.Confirm(question)
-				return err == nil && answer
-			},
-		}
+		vault := pwvault.New(storage)
 
 		pwHash := ""
 		if flags.master {
@@ -119,7 +110,16 @@ var insertCmd = &cobra.Command{
 			}
 		}
 
-		err = vault.Insert(name, plaintext, flags.recipients, pwHash)
+		onExist := func(name string) bool {
+			question := fmt.Sprintf("Entry %s already exists. Overwrite?", name)
+			answer, err := prompt.Confirm(question)
+			if err != nil {
+				return false
+			}
+			return answer
+		}
+
+		err = vault.Insert(name, plaintext, flags.recipients, pwHash, onExist)
 		if err != nil {
 			log.Println(err)
 			return
