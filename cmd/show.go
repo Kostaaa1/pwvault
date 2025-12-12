@@ -26,13 +26,13 @@ var showCmd = &cobra.Command{
 
 		vault := pwvault.New(storage)
 
-		entry, err := vault.Get(name)
+		pw, err := vault.Get(name)
 		if err != nil {
 			log.Println(err)
 			return
 		}
 
-		fmt.Println(entry)
+		fmt.Println(pw)
 
 		// data, err := prepareVault(nil)
 		// if err != nil {

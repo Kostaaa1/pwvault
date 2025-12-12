@@ -1,5 +1,33 @@
 package cmd
 
+// Admin recipients (they can readeverything) :
+//  - Aleksandar,
+//  - Mirko )
+// Employees:
+//  - Kosta - age
+//  - Alisija - age
+//  - Slavko - gpg
+//  - Boban - passphrase
+
+// Need to aggregate recipients from child to parent config to ensure that admin can read everything
+
+// .pwvault
+// 	* config with admin recipients (they can decrypt everything)
+//  * specific user data - private keys etc
+//	 Analytics
+//	  - Hubstaff
+//	  - Plausible
+//	 Marketing
+//    * config file at dir level that holds all wrapper who can read the entries
+//    * For example - Alisija, Boban are in marketing department, so they can read passwors
+//	  Tenant1
+//	  * config file at dir level that holds all wrappers - who can read the entries in dir
+//	  - Twitter -> Entries should not hold the wrappers, hold only necessary decryption metadata, ciphertext
+//	  - Facebook -> Entries should not hold the wrappers, hold only necessary decryption metadata, ciphertext
+//	  Tenant2
+//	  - Twitter
+//	  - Facebook
+
 import (
 	"fmt"
 
@@ -16,6 +44,11 @@ var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "",
 	Run: func(cmd *cobra.Command, args []string) {
+		// what init does
+		// create vault config at root level
+		// accept recipients - create wrappers in vault entry
+		// create user config - holds users
+
 		fmt.Println("init called", args)
 
 		// c := &config.Config{

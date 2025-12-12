@@ -41,7 +41,7 @@ func (s *fileStorage) buildEntryPath(name string, ext string) string {
 	return filepath.Join(s.root, name+ext)
 }
 
-func (fs *fileStorage) Insert(e *pwvault.Entry) (err error) {
+func (fs *fileStorage) Insert(e *pwvault.SealedEntry) (err error) {
 	fullpath := fs.buildEntryPath(e.Name, fs.codec.FileExt())
 	dir := filepath.Dir(fullpath)
 
@@ -66,7 +66,7 @@ func (fs *fileStorage) Insert(e *pwvault.Entry) (err error) {
 	return fs.codec.Encode(f, e)
 }
 
-func (fs *fileStorage) Get(name string) (*pwvault.Entry, error) {
+func (fs *fileStorage) Get(name string) (*pwvault.SealedEntry, error) {
 	fullpath := fs.buildEntryPath(name, fs.codec.FileExt())
 	fmt.Println(fullpath)
 
@@ -76,7 +76,7 @@ func (fs *fileStorage) Get(name string) (*pwvault.Entry, error) {
 	}
 	defer f.Close()
 
-	entry := new(pwvault.Entry)
+	entry := new(pwvault.SealedEntry)
 
 	if err := fs.codec.Decode(f, &entry); err != nil {
 		return nil, err

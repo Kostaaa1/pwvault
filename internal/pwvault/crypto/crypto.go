@@ -6,7 +6,7 @@ import (
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
-func EncryptXChaCha20Poly1305(key [chacha20poly1305.KeySize]byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
+func EncryptXChaCha20Poly1305(key []byte, message []byte) (nonce []byte, ciphertext []byte, err error) {
 	aead, err := chacha20poly1305.NewX(key[:])
 	if err != nil {
 		return nil, nil, err
@@ -24,20 +24,21 @@ func EncryptXChaCha20Poly1305(key [chacha20poly1305.KeySize]byte, message []byte
 	return nonce, ciphertext, nil
 }
 
-func DecryptXChaChaPoly1305(key, nonce, ciphertext []byte) ([]byte, error) {
-	aead, err := chacha20poly1305.NewX(key)
+func DecryptXChaChaPoly1305(key []byte, nonce, ciphertext []byte) ([]byte, error) {
+	aead, err := chacha20poly1305.NewX(key[:])
 	if err != nil {
 		return nil, err
 	}
 	return aead.Open(nil, nonce, ciphertext, nil)
 }
 
-func GenerateXChaChaKey() (key [chacha20poly1305.KeySize]byte, err error) {
-	if _, err := rand.Read(key[:]); err != nil {
-		return key, err
-	}
-	return key, nil
-}
+// func GenerateXChaChaKey() ([]byte, error) {
+// 	key := make([]byte, chacha20poly1305.KeySize)
+// 	if _, err := rand.Read(key[:]); err != nil {
+// 		return key, err
+// 	}
+// 	return key, nil
+// }
 
 func GenerateKey(n int) ([]byte, error) {
 	key := make([]byte, n)

@@ -24,14 +24,24 @@ var (
 	ErrIncompatibleVersion = errors.New("incompatible version of argon2")
 )
 
-type Passphrase struct{}
+type Passphrase struct {
+	pwhash []byte
+	nonce  []byte
+}
 
-func (pp *Passphrase) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
+func (p *Passphrase) Encrypt(ctx context.Context, w io.Writer, msg []byte) error {
+	// nonce, ciphertext, err := EncryptXChaCha20Poly1305(p.hash, msg)
+	// w.Write()
 	return nil
 }
 
 func (p *Passphrase) Decrypt(ctx context.Context, r io.Reader) ([]byte, error) {
-	return nil, nil
+	// TODO: improve this
+	ciphertext, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return DecryptXChaChaPoly1305(p.pwhash, p.nonce, ciphertext)
 }
 
 func Argon2Params() KDF {
@@ -44,13 +54,19 @@ func Argon2Params() KDF {
 	}
 }
 
-func GeneratePasswordHash(pw []byte, p *KDF) (string, error) {
-	salt, err := GenerateKey(int(p.SaltLen))
+func GeneratePasswordHash(pw []byte, p *KDF) (hash, salt []byte, err error) {
+	salt, err = GenerateKey(int(p.SaltLen))
+	if err != nil {
+		return nil, nil, err
+	}
+	return argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen), salt, nil
+}
+
+func GenerateEncodedPasswordHash(pw []byte, p *KDF) (string, error) {
+	hash, salt, err := GeneratePasswordHash(pw, p)
 	if err != nil {
 		return "", err
 	}
-
-	hash := argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen)
 
 	b64Salt := base64.RawStdEncoding.EncodeToString(salt)
 	b64Hash := base64.RawStdEncoding.EncodeToString(hash)

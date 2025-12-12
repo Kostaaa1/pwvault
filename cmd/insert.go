@@ -133,7 +133,7 @@ func promptForMasterPassword(name string) (string, error) {
 		return "", err
 	}
 	p := crypto.Argon2Params()
-	return crypto.GeneratePasswordHash(pw, &p)
+	return crypto.GenerateEncodedPasswordHash(pw, &p)
 }
 
 func collectTextToEncrypt(name string, multiline bool) ([]byte, error) {
