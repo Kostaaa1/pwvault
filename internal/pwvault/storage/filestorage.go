@@ -37,12 +37,12 @@ func NewFileStorage(ct codecType) (*fileStorage, error) {
 	return &fileStorage{root, codec}, nil
 }
 
-func (s *fileStorage) buildEntryPath(name string, ext string) string {
-	return filepath.Join(s.root, name+ext)
+func (fs *fileStorage) buildEntryPath(name string) string {
+	return filepath.Join(fs.root, name+fs.codec.FileExt())
 }
 
-func (fs *fileStorage) Insert(e *pwvault.SealedEntry) (err error) {
-	fullpath := fs.buildEntryPath(e.Name, fs.codec.FileExt())
+func (fs *fileStorage) Insert(e *pwvault.SealedEntry, name string) (err error) {
+	fullpath := fs.buildEntryPath(name)
 	dir := filepath.Dir(fullpath)
 
 	if _, err := os.Stat(dir); err != nil && os.IsNotExist(err) {
@@ -66,8 +66,40 @@ func (fs *fileStorage) Insert(e *pwvault.SealedEntry) (err error) {
 	return fs.codec.Encode(f, e)
 }
 
+func (fs *fileStorage) ParentRecipients(name string) ([]string, error) {
+	fullpath := fs.buildEntryPath(name)
+	dir := filepath.Dir(fullpath)
+
+	// go from entry up to root, and find parent recipients
+	recipients := make([]string, 0)
+
+	for {
+		if dir == fs.root {
+			break
+		}
+
+		f, err := os.Open(filepath.Join(dir, ".config"+fs.codec.FileExt()))
+		if err == nil {
+			defer f.Close()
+
+			var config pwvault.Config
+			if err := fs.codec.Decode(f, &config); err != nil {
+				return nil, err
+			}
+			recipients = append(recipients, config.DefaultRecipients...)
+			dir = filepath.Dir(dir)
+		}
+
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
+
+	return recipients, nil
+}
+
 func (fs *fileStorage) Get(name string) (*pwvault.SealedEntry, error) {
-	fullpath := fs.buildEntryPath(name, fs.codec.FileExt())
+	fullpath := fs.buildEntryPath(name)
 	fmt.Println(fullpath)
 
 	f, err := os.Open(fullpath)

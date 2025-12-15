@@ -29,21 +29,14 @@ func (t backendType) encryptor(recipients []string) encryptor {
 }
 
 func discoverBackendType(rec string) (backendType, error) {
-	t := backendType("")
-
-	if len(rec) == 0 {
-		t = typePass
-	} else {
-		if strings.HasPrefix(rec, "age") {
-			t = typeAge
-		} else {
-			t = typeGPG
-		}
-	}
-
-	if t == "" {
+	switch {
+	case strings.HasPrefix(rec, "age"):
+		return typeAge, nil
+	case strings.HasPrefix(rec, crypto.PassphraseHashPrefix):
+		return typePass, nil
+	case len(rec) > 0:
+		return typeGPG, nil
+	default:
 		return "", fmt.Errorf("failed to discover the backend type for recipient: %s", rec)
 	}
-
-	return t, nil
 }

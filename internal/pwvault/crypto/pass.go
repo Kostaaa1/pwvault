@@ -11,6 +11,12 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
+var (
+	PassphraseHashPrefix   = "$argon2id"
+	ErrInvalidFormat       = errors.New("encoded hash is not in the correct format")
+	ErrIncompatibleVersion = errors.New("incompatible version of argon2")
+)
+
 type KDF struct {
 	Memory  uint32 `yaml:"memory"`
 	Time    uint32 `yaml:"iterations"`
@@ -18,12 +24,6 @@ type KDF struct {
 	SaltLen uint32 `yaml:"salt_length"`
 	KeyLen  uint32 `yaml:"key_length"`
 }
-
-var (
-	ErrInvalidFormat       = errors.New("encoded hash is not in the correct format")
-	ErrIncompatibleVersion = errors.New("incompatible version of argon2")
-)
-
 type Passphrase struct {
 	pwhash []byte
 	nonce  []byte
@@ -71,7 +71,7 @@ func GenerateEncodedPasswordHash(pw []byte, p *KDF) (string, error) {
 	b64Salt := base64.RawStdEncoding.EncodeToString(salt)
 	b64Hash := base64.RawStdEncoding.EncodeToString(hash)
 
-	encodedHash := fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, p.Memory, p.Time, p.Threads, b64Salt, b64Hash)
+	encodedHash := fmt.Sprintf("%s$v=%d$m=%d,t=%d,p=%d$%s$%s", PassphraseHashPrefix, argon2.Version, p.Memory, p.Time, p.Threads, b64Salt, b64Hash)
 
 	return encodedHash, nil
 }

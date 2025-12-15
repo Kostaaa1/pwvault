@@ -119,7 +119,9 @@ var insertCmd = &cobra.Command{
 			return answer
 		}
 
-		err = vault.Insert(name, plaintext, flags.recipients, pwHash, onExist)
+		flags.recipients = append(flags.recipients, pwHash)
+
+		err = vault.Insert(name, plaintext, flags.recipients, onExist)
 		if err != nil {
 			log.Println(err)
 			return
