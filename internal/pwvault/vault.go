@@ -3,6 +3,7 @@ package pwvault
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -13,7 +14,8 @@ import (
 type StorageRepository interface {
 	Insert(entry *SealedEntry, name string) error
 	Get(name string) (*SealedEntry, error)
-	ParentRecipients(name string) ([]string, error)
+	// aggregates hierarchy recipients
+	EffectiveRecipients(name string) ([]string, error)
 }
 
 type vault struct {
@@ -58,16 +60,21 @@ func (v *vault) Insert(
 	}
 
 	// aggregate recipients entry.
-	parent, err := v.storage.ParentRecipients(name)
+	aggr, err := v.storage.EffectiveRecipients(name)
 	if err != nil {
 		return err
 	}
-	recipients = append(recipients, parent...)
+	recipients = append(recipients, aggr...)
 
 	// create new entry
-	entry, err := newEntry(oldEntry, nonce, ciphertext, recipients)
+	entry, err := newEntry(0, nonce, ciphertext, recipients)
 	if err != nil {
 		return err
+	}
+
+	// use existing entry wrapped keys if no recipients are provided
+	if oldEntry != nil && len(recipients) == 0 {
+		entry.WrappedKey = oldEntry.WrappedKey
 	}
 
 	// wrap it - encrypt the dek for all recipients
@@ -75,8 +82,15 @@ func (v *vault) Insert(
 		return err
 	}
 
+	b, err := json.MarshalIndent(entry, "", " ")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(string(b))
+
 	// storage insert
-	return v.storage.Insert(entry, name)
+	// return v.storage.Insert(entry, name)
+	return nil
 }
 
 func (v *vault) Get(name string) ([]byte, error) {

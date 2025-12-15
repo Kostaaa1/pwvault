@@ -34,22 +34,40 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	gpg        []string
-	age        []string
-	passphrase string
-)
+type initCommandFlags struct {
+	recipients []string
+}
+
+func getInitCommandFlags(cmd *cobra.Command) (*initCommandFlags, error) {
+	recipients, err := cmd.Flags().GetStringArray("recipients")
+	if err != nil {
+		return nil, err
+	}
+	return &initCommandFlags{
+		recipients: recipients,
+	}, nil
+}
 
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "",
 	Run: func(cmd *cobra.Command, args []string) {
-		// what init does
+		fmt.Println("init called", args)
+
+		// flags, err := getInitCommandFlags(cmd)
+		// if err != nil {
+		// 	log.Println(err)
+		// 	return
+		// }
+
+		// conf := &pwvault.Config{
+		// 	DefaultRecipients: flags.recipients,
+		// 	CreatedAt:         time.Now(),
+		// }
+
 		// create vault config at root level
 		// accept recipients - create wrappers in vault entry
 		// create user config - holds users
-
-		fmt.Println("init called", args)
 
 		// c := &config.Config{
 		// 	DefaultEncryption: "",
@@ -69,8 +87,8 @@ var initCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.Flags().StringArrayVar(&gpg, "gpg", []string{}, "GPG key IDs or fingerprints to save and use for encryption (repeat --gpg for multiple keys)")
-	rootCmd.Flags().StringArrayVar(&age, "age", []string{}, "")
-	rootCmd.Flags().StringVarP(&passphrase, "passphrase", "p", "", "master password phrase for decrypting the passwords")
+	// rootCmd.Flags().StringArrayVar(&gpg, "gpg", []string{}, "GPG key IDs or fingerprints to save and use for encryption (repeat --gpg for multiple keys)")
+	// rootCmd.Flags().StringArrayVar(&age, "age", []string{}, "")
+	// rootCmd.Flags().StringVarP(&passphrase, "passphrase", "p", "", "master password phrase for decrypting the passwords")
 	rootCmd.AddCommand(initCmd)
 }

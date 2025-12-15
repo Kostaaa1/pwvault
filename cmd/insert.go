@@ -87,7 +87,6 @@ var insertCmd = &cobra.Command{
 
 		name := args[0]
 
-		// get the plaintext data to encrypt
 		plaintext, err := collectTextToEncrypt(name, flags.multiline)
 		if err != nil {
 			log.Println(err)
@@ -101,13 +100,13 @@ var insertCmd = &cobra.Command{
 		}
 		vault := pwvault.New(storage)
 
-		pwHash := ""
 		if flags.master {
-			pwHash, err = promptForMasterPassword(name)
+			pwHash, err := promptForMasterPassword(name)
 			if err != nil {
 				log.Println(err)
 				return
 			}
+			flags.recipients = append(flags.recipients, pwHash)
 		}
 
 		onExist := func(name string) bool {
@@ -118,8 +117,6 @@ var insertCmd = &cobra.Command{
 			}
 			return answer
 		}
-
-		flags.recipients = append(flags.recipients, pwHash)
 
 		err = vault.Insert(name, plaintext, flags.recipients, onExist)
 		if err != nil {

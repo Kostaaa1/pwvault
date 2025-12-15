@@ -41,6 +41,7 @@ func (fs *fileStorage) buildEntryPath(name string) string {
 	return filepath.Join(fs.root, name+fs.codec.FileExt())
 }
 
+// TODO: insert atomically
 func (fs *fileStorage) Insert(e *pwvault.SealedEntry, name string) (err error) {
 	fullpath := fs.buildEntryPath(name)
 	dir := filepath.Dir(fullpath)
@@ -66,36 +67,53 @@ func (fs *fileStorage) Insert(e *pwvault.SealedEntry, name string) (err error) {
 	return fs.codec.Encode(f, e)
 }
 
-func (fs *fileStorage) ParentRecipients(name string) ([]string, error) {
+// walks up the tree, and reads the recipients from config files. when vault root is reached, the function will break. no errors will be returned if 0 recipients are found.
+func (fs *fileStorage) EffectiveRecipients(name string) ([]string, error) {
 	fullpath := fs.buildEntryPath(name)
 	dir := filepath.Dir(fullpath)
 
-	// go from entry up to root, and find parent recipients
-	recipients := make([]string, 0)
+	recipients := make(map[string]struct{})
 
 	for {
+		configPath := filepath.Join(dir, "config"+fs.codec.FileExt())
+
+		f, err := os.Open(configPath)
+		if err == nil {
+			var config pwvault.Config
+			if err := fs.codec.Decode(f, &config); err != nil {
+				f.Close()
+				return nil, err
+			}
+			f.Close()
+
+			for _, rec := range config.DefaultRecipients {
+				recipients[rec] = struct{}{}
+			}
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+
 		if dir == fs.root {
 			break
 		}
 
-		f, err := os.Open(filepath.Join(dir, ".config"+fs.codec.FileExt()))
-		if err == nil {
-			defer f.Close()
-
-			var config pwvault.Config
-			if err := fs.codec.Decode(f, &config); err != nil {
-				return nil, err
-			}
-			recipients = append(recipients, config.DefaultRecipients...)
-			dir = filepath.Dir(dir)
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
 		}
-
-		if err != nil && !os.IsNotExist(err) {
-			return nil, err
-		}
+		dir = parent
 	}
 
-	return recipients, nil
+	if len(recipients) == 0 {
+		return nil, nil
+	}
+
+	s := make([]string, 0, len(recipients))
+	for rec := range recipients {
+		s = append(s, rec)
+	}
+
+	return s, nil
 }
 
 func (fs *fileStorage) Get(name string) (*pwvault.SealedEntry, error) {

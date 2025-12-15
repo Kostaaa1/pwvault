@@ -64,19 +64,6 @@ var rmCmd = &cobra.Command{
 	},
 }
 
-// func discoverEncryptionType(fullPath, name string) (crypto.Provider, error) {
-// 	types := crypto.ValidateEncProvider(fullPath)
-// 	if len(types) == 0 {
-// 		return -1, fmt.Errorf("error: %s is not in the password vault", name)
-// 	}
-// 	enc := types[0]
-// 	if len(types) > 1 {
-// 		fmt.Println("prompting user to choose the type between: ", types)
-// 		log.Fatal("TODO: multiple encryption types detected for this name. NOT IMPLEMENTED")
-// 	}
-// 	return enc, nil
-// }
-
 func init() {
 	rmCmd.Flags().BoolVarP(&force, "force", "f", false, "You won't be prompted for confirmation")
 	rmCmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "Recursive remove")
